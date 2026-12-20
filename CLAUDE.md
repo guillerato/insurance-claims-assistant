@@ -11,20 +11,22 @@ Motor claims triage agent (100% fictitious data). Vision and glossary: `docs/vis
 - Before calling anything done, run all four: ruff, format, mypy and pytest.
 
 ## Layout
-- `src/claims_assistant/`: `api/` (FastAPI), `domain/` (Pydantic models), `rules/` (rules engine), `agent/` (LangGraph graph), `rag/`, `adapters/` (policy service, storage, notifications, LLM client).
+- `src/claims_assistant/`: `api/` (FastAPI and app startup), `domain/` (Pydantic models), `rules/` (rules engine), `agent/` (LangGraph graph), `rag/` (retrieval, holds the Qdrant client), `adapters/` (policy service, Postgres repository, LLM clients; notifications and document storage arrive in phase 2).
 - `rules/coverage.yaml`: coverage rules. `data/`: fictitious policy wording and cases. `evals/`: golden set.
 - `mock_services/policy_api/`: simulated policy API (separate HTTP service).
 
 ## Project rules
-- The verdict comes from the rules engine, never from the LLM. The LLM only extracts, classifies and writes.
-- Every justification cites an existing clause ID; otherwise the case goes to human review.
-- `domain/` and `rules/` do no I/O (no network, no database) and import nothing but pydantic and yaml; external clients live only in `adapters/`.
-- Any external service failure ends in human review with a reason, never in an unhandled exception.
-- Tests never call a real LLM or the network: use the doubles in `tests/fakes/`.
+- The verdict comes from the rules engine, never from the LLM. The rules run on the declared claim type, the date of loss and the policy. The LLM extracts signals and writes, and its output can only move a case towards human review.
+- Cited clauses come from the applied rule, by clause ID. The justification must mention the rule's clause and no clause ID other than those given to the writer; otherwise the case goes to human review. Retrieval only adds supporting context and never gates the verdict.
+- The app does not start if `rules/coverage.yaml` is invalid or cites a clause ID that is missing from the policy wording.
+- `domain/` and `rules/` do no I/O (no network, no database, no file access) and import nothing but pydantic and yaml: their loaders take text, and app startup reads the files. External clients live only in `adapters/` and `rag/`.
+- A failure of a required service (policy service, LLM) ends in human review with a reason, never in an unhandled exception. A retrieval failure only degrades the justification to the rule's clause and is recorded in the steps.
+- Tests never call a real LLM or the network: use the doubles in `tests/fakes/`. The only exception is tests marked `integration`, which use a local Postgres or Qdrant container and are skipped when it is not available.
 - Configuration only through environment variables (`pydantic-settings`); never secrets in code.
-- Code, identifiers, docs and commits in English. Domain data (policy wording, statement values, justification for the claims handler) in Spanish; use the glossary for names.
+- Code, identifiers, enum values (claim type, coverage tier, verdict, status, review reason), docs and commits in English. Free-text domain data (policy wording, policyholder description, free-text statement fields, justification for the claims handler) in Spanish; use the glossary for names.
 - Strict typing (mypy strict). No `Any` except at boundaries with external libraries.
 
 ## Way of working
 - Every task starts from an issue. Begin with a plan and wait for my OK before touching code.
 - Small changes, one PR per issue. Don't add dependencies without telling me.
+- Only the LangGraph graph gets a spec in `docs/specs/`: a short one, written from the issue without an interview.
