@@ -25,8 +25,13 @@ Motor claims triage agent (100% fictitious data). Vision and glossary: `docs/vis
 - Configuration only through environment variables (`pydantic-settings`); never secrets in code.
 - Code, identifiers, enum values (claim type, coverage tier, verdict, status, review reason), docs and commits in English. Free-text domain data (policy wording, policyholder description, free-text statement fields, justification for the claims handler) in Spanish; use the glossary for names.
 - Strict typing (mypy strict). No `Any` except at boundaries with external libraries.
+- For `src/claims_assistant/domain/` and `src/claims_assistant/rules/`, write the failing test first and run it to see it fail before writing the code.
 
 ## Way of working
 - Every task starts from an issue. Begin with a plan and wait for my OK before touching code.
 - Small changes, one PR per issue. Don't add dependencies without telling me.
 - Only the LangGraph graph gets a spec in `docs/specs/`: a short one, written from the issue without an interview.
+- Branches for issues are named `<type>/<number>-<slug>` (e.g. `feat/6-rules-engine`).
+- Before shipping, run the `reviewer` agent on the issue.
+- Never commit or push unless I ask; `/ship-issue [issue]` is that request.
+- The Stop hook runs ruff, format and mypy, not pytest: stopping with failing tests for my review is fine.
