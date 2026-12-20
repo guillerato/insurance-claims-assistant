@@ -20,7 +20,7 @@ from pathlib import Path
 CHECKS: tuple[tuple[str, ...], ...] = (
     ("uv", "run", "ruff", "check", "."),
     ("uv", "run", "ruff", "format", "--check", "."),
-    ("uv", "run", "mypy", "src"),
+    ("uv", "run", "mypy", "src", "tests", ".claude/hooks"),
 )
 OUTPUT_TAIL_LINES = 40
 
