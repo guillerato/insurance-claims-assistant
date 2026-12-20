@@ -2,6 +2,7 @@
 
 - **Status**: Proposed | Accepted | Superseded by ADR-XXXX
 - **Date**: YYYY-MM-DD
+- **Amended**: YYYY-MM-DD (reason), only for edits made before the first code PR is merged
 
 ## Context
 The problem and the forces at play (requirements, constraints, time, cost).

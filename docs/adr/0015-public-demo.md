@@ -2,13 +2,14 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-19
+- **Amended**: 2026-12-20 (pre-implementation architecture review)
 
 ## Context
 The demo is public, but every live claim costs money in LLM calls.
 
 ## Decision
 - Precomputed examples (covered, not covered, human review and a prompt-injection attempt) replayed without calling the LLM, including their steps.
-- Live mode protected by an access code in a header, with rate limiting and a spend cap on the Anthropic workspace.
+- Live mode protected by an access code in a header and a spend cap on the Anthropic workspace. Rate limiting is added in phase 2.
 - Shut down after the hiring process; the repository stays public.
 
 ## Alternatives considered

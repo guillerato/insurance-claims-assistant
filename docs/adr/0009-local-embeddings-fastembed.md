@@ -2,12 +2,13 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-19
+- **Amended**: 2026-12-20 (pre-implementation architecture review)
 
 ## Context
 Policy wording and descriptions are in Spanish. We want zero cost per embedding, no extra API key and a lightweight Docker image (no PyTorch).
 
 ## Decision
-FastEmbed (ONNX, CPU, in-process) with `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (384 dimensions, Apache-2.0). The lexical side of hybrid search uses `Qdrant/bm25`, also through FastEmbed.
+FastEmbed (ONNX, CPU, in-process) with `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (384 dimensions, Apache-2.0). Phase 1 uses dense search only. If the phase-2 hybrid search experiment is adopted (ADR-0008), its lexical side uses `Qdrant/bm25`, also through FastEmbed, configured for Spanish.
 
 ## Alternatives considered
 - **`intfloat/multilingual-e5-large`** (1024 dimensions): likely better quality but heavier. Fallback if evals show poor retrieval.

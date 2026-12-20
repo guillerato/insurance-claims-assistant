@@ -2,13 +2,14 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-19
+- **Amended**: 2026-12-20 (pre-implementation architecture review)
 
 ## Context
 We want spec-driven development (SDD) without heavy tooling. Each feature is implemented by Claude Code in a fresh session, starting from a reviewed plan.
 
 ## Decision
 - Each feature is a GitHub Issue with: context, verifiable acceptance criteria, out of scope and related ADRs (template in `.github/ISSUE_TEMPLATE/`).
-- Only the large pieces (RAG pipeline, LangGraph graph) also get a spec in `docs/specs/`.
+- Only the LangGraph graph also gets a spec in `docs/specs/`: a short one, written from the issue without an interview.
 - Loop per issue: plan → implement → review in a fresh session against the criteria → small PR that closes the issue.
 
 ## Alternatives considered
