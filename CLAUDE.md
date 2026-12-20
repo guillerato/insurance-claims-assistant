@@ -11,8 +11,8 @@ Motor claims triage agent (100% fictitious data). Vision and glossary: `docs/vis
 - Before calling anything done, run all four: ruff, format, mypy and pytest.
 
 ## Layout
-- `src/claims_assistant/`: `api/` (FastAPI and app startup), `domain/` (Pydantic models), `rules/` (rules engine), `agent/` (LangGraph graph), `rag/` (retrieval, holds the Qdrant client), `adapters/` (policy service, Postgres repository, LLM clients; notifications and document storage arrive in phase 2).
-- `rules/coverage.yaml`: coverage rules. `data/`: fictitious policy wording and cases. `evals/`: golden set.
+- `src/claims_assistant/`: `api/` (FastAPI and app startup), `domain/` (Pydantic models), `rules/` (rules engine code only, that is `src/claims_assistant/rules/`), `agent/` (LangGraph graph), `rag/` (retrieval, holds the Qdrant client), `adapters/` (policy service, Postgres repository, LLM clients; notifications and document storage arrive in phase 2).
+- `rules/` at the repo root: data only (`coverage.yaml`, the coverage rules), no code. `data/`: fictitious policy wording and cases. `evals/`: golden set.
 - `mock_services/policy_api/`: simulated policy API (separate HTTP service).
 
 ## Project rules
