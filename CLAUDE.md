@@ -6,7 +6,7 @@ Motor claims triage agent (100% fictitious data). Vision and glossary: `docs/vis
 - Install: `uv sync`
 - Tests: `uv run pytest`
 - Lint and format: `uv run ruff check . && uv run ruff format --check .`
-- Types: `uv run mypy src`
+- Types: `uv run mypy src tests .claude/hooks`
 - Run locally: `docker compose up --build` (API at http://localhost:8000/docs)
 - Before calling anything done, run all four: ruff, format, mypy and pytest.
 
@@ -29,6 +29,7 @@ Motor claims triage agent (100% fictitious data). Vision and glossary: `docs/vis
 
 ## Way of working
 - Every task starts from an issue. Begin with a plan and wait for my OK before touching code.
+- Read issues with `gh issue view N --json title,body,comments`: comments add acceptance criteria.
 - Small changes, one PR per issue. Don't add dependencies without telling me.
 - Only the LangGraph graph gets a spec in `docs/specs/`: a short one, written from the issue without an interview.
 - Branches for issues are named `<type>/<number>-<slug>` (e.g. `feat/6-rules-engine`).

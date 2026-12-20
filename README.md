@@ -1,5 +1,7 @@
 # insurance-claims-assistant
 
+[![CI](https://github.com/guillerato/insurance-claims-assistant/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/guillerato/insurance-claims-assistant/actions/workflows/ci.yml)
+
 AI assistant for motor insurance claims triage: FastAPI + LlamaIndex RAG + LangGraph. Coverage rules decide the verdict and cite the policy clause; the LLM only extracts signals and writes the justification.
 All data (insurer, policies, customers, claims) is fictitious. See [docs/vision.md](docs/vision.md) and the decisions in [docs/adr/](docs/adr/).
 
@@ -20,7 +22,7 @@ The API is at http://localhost:8000 (`GET /health`, interactive docs at http://l
 ```bash
 uv run ruff check .
 uv run ruff format --check .
-uv run mypy src
+uv run mypy src tests .claude/hooks
 uv run pytest
 ```
 
