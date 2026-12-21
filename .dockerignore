@@ -1,0 +1,35 @@
+# The Dockerfile copies only named paths; this file keeps the build context small and
+# makes sure local .env files never reach the Docker daemon.
+
+# Secrets: every .env file, at any depth, except the committed example at the root.
+**/.env
+**/.env.*
+!.env.example
+
+# Version control, virtual environments and tests.
+.git
+.gitignore
+.venv
+venv
+tests
+
+# Caches.
+**/__pycache__
+**/*.py[cod]
+.mypy_cache
+.ruff_cache
+.pytest_cache
+.coverage
+.coverage.*
+htmlcov
+
+# Tooling and docs the image never needs.
+.claude
+.github
+.vscode
+.idea
+docs
+evals
+Dockerfile
+.dockerignore
+docker-compose.yml

@@ -39,3 +39,34 @@ jobs:
 
       - name: Tests (pytest)
         run: uv run pytest
+
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate compose file
+        run: docker compose config --quiet
+
+      # Builds the image locally (it is never pushed) and waits for every healthcheck,
+      # including the image's own HEALTHCHECK against /health.
+      - name: Build and start the stack
+        run: docker compose up --build --wait --wait-timeout 180
+
+      - name: Smoke test
+        run: |
+          curl -fsS http://localhost:8000/health
+          curl -fsS -o /dev/null http://localhost:8000/docs
+          uid="$(docker compose exec -T api id -u)"
+          echo "api runs as uid ${uid}"
+          test "${uid}" != "0"
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Tear down
+        if: always()
+        run: docker compose down --volumes

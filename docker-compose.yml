@@ -1,0 +1,55 @@
+# Local stack: the API and its dependencies. Start it with `docker compose up --build`.
+#
+# The API reads its settings from `.env` (optional; see `.env.example`).
+# POSTGRES_USER, POSTGRES_PASSWORD and POSTGRES_DB configure only the Postgres container. They are
+# not app settings: compose takes them from the shell or from `.env`, falling back to the local-dev
+# defaults below. Postgres and Qdrant listen on 127.0.0.1 only. Set POSTGRES_HOST_PORT if another
+# Postgres already uses 5432 on the host (and point INTEGRATION_POSTGRES_ADDRESS at it for tests).
+
+services:
+  api:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-claims}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      # Postgres 18 images keep their data under /var/lib/postgresql/<major>/docker.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      start_interval: 1s
+      retries: 5
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.4-unprivileged
+    ports:
+      - "127.0.0.1:6333:6333"
+      - "127.0.0.1:6334:6334"
+    volumes:
+      - qdrant-data:/qdrant/storage
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  qdrant-data:

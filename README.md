@@ -17,6 +17,14 @@ uv run uvicorn --factory claims_assistant.api.app:create_app --reload
 
 The API is at http://localhost:8000 (`GET /health`, interactive docs at http://localhost:8000/docs).
 
+### With Docker
+
+```bash
+docker compose up --build
+```
+
+This starts the API (same image as in deployment), Postgres and Qdrant, with data in named volumes. The API reads `.env` if it exists. Postgres (`127.0.0.1:5432`, database `claims`, user and password `postgres`) and Qdrant (`127.0.0.1:6333` and `6334`) listen on localhost only. Override `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` or `POSTGRES_HOST_PORT` in the shell or in `.env`; they configure the containers, not the app. `docker compose down --volumes` also deletes the data.
+
 ## Checks
 
 ```bash
