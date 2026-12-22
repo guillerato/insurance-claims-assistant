@@ -1,0 +1,28 @@
+{
+  "notification": {
+    "policy_id": "POL-1003",
+    "date_of_loss": "2026-05-12",
+    "declared_claim_type": "collision"
+  },
+  "description": "Estaba parada en un semáforo en rojo y el coche de detrás no frenó a tiempo y me dio un golpe. Tengo el paragolpes trasero hundido y el maletero no cierra bien. Rellenamos el parte amistoso allí mismo.",
+  "statement": {
+    "accident_date": "2026-05-12",
+    "place": "Avenida de los Almendros, 40, Villarrisca",
+    "vehicle_a": {
+      "licence_plate": "4410ZKL",
+      "make_and_model": "Ford Focus",
+      "driver_name": "Óscar Quintela Rubiales",
+      "insurer_name": "Aseguradora Peñarrubla",
+      "visible_damage": "Paragolpes delantero y matrícula",
+      "remarks": "No me dio tiempo a frenar."
+    },
+    "vehicle_b": {
+      "licence_plate": "1003ZDF",
+      "make_and_model": "Toyota Corolla",
+      "driver_name": "Irene Valcárcel Montes",
+      "insurer_name": "Seguros Valdebruma",
+      "visible_damage": "Paragolpes trasero y portón del maletero",
+      "remarks": "Estaba detenida en el semáforo."
+    }
+  }
+}

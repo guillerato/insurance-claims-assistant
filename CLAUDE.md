@@ -19,7 +19,7 @@ Motor claims triage agent (100% fictitious data). Vision and glossary: `docs/vis
 - The verdict comes from the rules engine, never from the LLM. The rules run on the declared claim type, the date of loss and the policy. The LLM extracts signals and writes, and its output can only move a case towards human review.
 - Cited clauses come from the applied rule, by clause ID. The justification must mention the rule's clause and no clause ID other than those given to the writer; otherwise the case goes to human review. Retrieval only adds supporting context and never gates the verdict.
 - The app does not start if `rules/coverage.yaml` is invalid or cites a clause ID that is missing from the policy wording.
-- `domain/` and `rules/` do no I/O (no network, no database, no file access) and import nothing but pydantic and yaml: their loaders take text, and app startup reads the files. External clients live only in `adapters/` and `rag/`.
+- `domain/` and `rules/` do no I/O (no network, no database, no file access) and import nothing but pydantic (including pydantic_core), yaml and the standard library: their loaders take text, and app startup reads the files. External clients live only in `adapters/` and `rag/`.
 - A failure of a required service (policy service, LLM) ends in human review with a reason, never in an unhandled exception. A retrieval failure only degrades the justification to the rule's clause and is recorded in the steps.
 - Tests never call a real LLM or the network: use the doubles in `tests/fakes/`. The only exception is tests marked `integration`, which use a local Postgres or Qdrant container and are skipped when it is not available.
 - Configuration only through environment variables (`pydantic-settings`); never secrets in code.

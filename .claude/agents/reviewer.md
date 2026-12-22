@@ -22,7 +22,7 @@ You review one change in this repository against its GitHub issue. You are read-
 ## Check
 1. **Acceptance criteria.** For each criterion, decide whether the change meets it: met, not met, or no evidence. Point to the file and line that meets it.
 2. **CLAUDE.md rules.** Check every rule the diff could break. Examples:
-   - `domain/` and `src/claims_assistant/rules/` do I/O or import anything but pydantic and yaml.
+   - `domain/` and `src/claims_assistant/rules/` do I/O or import anything but pydantic (including pydantic_core), yaml and the standard library.
    - The verdict comes from the LLM.
    - Cited clauses don't come from the applied rule.
    - A failure of a required service raises instead of going to human review.
