@@ -1,0 +1,57 @@
+# Production stack on the VPS, deployed by Dokploy as one Compose service (ADR-0012).
+#
+# Dokploy settings this file relies on:
+# - Advanced → Utilities → "Isolated Deployments" ON. Dokploy then puts every service on a
+#   per-project network and connects Traefik to it, so `postgres` and `qdrant` resolve only to
+#   this project's containers, never to another project's on the shared dokploy-network.
+#   That is why this file declares no networks.
+# - Auto Deploy OFF: CI triggers the deploy after it has published the image (ci.yml, `publish`).
+# - Domain on service `api`, container port 8000, HTTPS with Let's Encrypt. Traefik routes to the
+#   container, so nothing publishes a host port.
+# - The GHCR package must be public (or the VPS logged in to ghcr.io): Dokploy pulls the image
+#   without registry credentials, and a newly pushed package may start out private.
+# - Environment tab: Dokploy writes it to `.env` next to this file. POSTGRES_PASSWORD is required;
+#   API_IMAGE_TAG (default `latest`) pins an image such as `sha-1a2b3c4` for a rollback.
+
+services:
+  api:
+    image: ghcr.io/guillerato/insurance-claims-assistant:${API_IMAGE_TAG:-latest}
+    # Same tag, new image after every merge: always pull on deploy.
+    pull_policy: always
+    env_file:
+      - path: .env
+        required: false
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the Dokploy Environment tab}
+      POSTGRES_DB: ${POSTGRES_DB:-claims}
+    volumes:
+      # Postgres 18 images keep their data under /var/lib/postgresql/<major>/docker.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      start_interval: 1s
+      retries: 5
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.4-unprivileged
+    volumes:
+      - qdrant-data:/qdrant/storage
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  qdrant-data:

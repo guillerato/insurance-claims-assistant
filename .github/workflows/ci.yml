@@ -10,7 +10,10 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # PR runs are cancelled when superseded. Main runs never stop mid-way (no half-pushed image or
+  # deploy), but GitHub keeps only the newest pending run per group: after several quick merges an
+  # intermediate commit may get no `sha-*` image. The latest commit is always published and deployed.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
@@ -47,8 +50,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Validate compose file
-        run: docker compose config --quiet
+      - name: Validate compose files
+        run: |
+          docker compose config --quiet
+          POSTGRES_PASSWORD=ci docker compose -f deploy/compose.prod.yml config --quiet
 
       # Builds the image locally (it is never pushed) and waits for every healthcheck,
       # including the image's own HEALTHCHECK against /health.
@@ -70,3 +75,68 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down --volumes
+
+  # Runs only on push to main, after both required checks. It is not a required check itself:
+  # it never runs on pull requests, where it shows as skipped.
+  publish:
+    name: publish
+    needs: [checks, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Tags `latest` and `sha-<short>`; also adds the OCI source and revision labels.
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest
+            type=sha
+
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Dokploy API: POST /api/compose.deploy with an x-api-key header
+      # (https://docs.dokploy.com/docs/api/reference-compose). A 2xx means Dokploy accepted the
+      # deploy; the rollout itself shows in Dokploy's Deployments tab.
+      - name: Trigger Dokploy deploy
+        env:
+          DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          DOKPLOY_COMPOSE_ID: ${{ secrets.DOKPLOY_COMPOSE_ID }}
+        run: |
+          if [ -z "${DOKPLOY_URL}" ] || [ -z "${DOKPLOY_API_KEY}" ] || [ -z "${DOKPLOY_COMPOSE_ID}" ]; then
+            echo "::notice::DOKPLOY_URL, DOKPLOY_API_KEY or DOKPLOY_COMPOSE_ID is not set in the production environment; skipping the deploy."
+            exit 0
+          fi
+          body="$(jq -cn --arg id "${DOKPLOY_COMPOSE_ID}" '{composeId: $id}')"
+          curl -sS --fail-with-body --connect-timeout 10 --max-time 60 -X POST "${DOKPLOY_URL%/}/api/compose.deploy" \
+            -H "x-api-key: ${DOKPLOY_API_KEY}" \
+            -H "Content-Type: application/json" \
+            -d "${body}"
