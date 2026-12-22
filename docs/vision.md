@@ -88,6 +88,19 @@ The project does not start from domain expertise, so these are reasonable assump
 - The accident statement arrives already digitised (in a structured format).
 - A collision claim is the insured's claim for damage to their own vehicle. Who was at fault is not decided.
 - A single fictitious insurer with a single motor product in phase 1. Several fictitious insurers, each with its own policy wording and rules, are a phase-2 extension.
+- Licence plates use the current Spanish format (four digits and three consonants). Older and foreign plates are not accepted.
+
+Product design of the fictitious insurer:
+
+- The coverage tier alone decides which covers a policy has. There are no optional add-ons.
+  - Third-party: none of the four covers in scope.
+  - Extended third-party: glass, theft and hail, but no own damage.
+  - Comprehensive: glass, theft, hail and own damage.
+- Own damage covers a collision with another vehicle, hitting an object, rolling over and hitting an animal. Only the collision with another vehicle has a claim type and rules; the others are in the policy wording only, so such a claim goes to human review.
+- The deductible applies to all own damage and to nothing else, and only if the policy has one. It never changes the verdict.
+- Theft covers the whole vehicle and its fixed parts, but not belongings left inside.
+- The policy wording also backs negative verdicts: what each tier does not include, and losses outside the validity period.
+- In the policy wording, "modalidad" always means the coverage tier and "garantía" always means a cover.
 
 ## Glossary (English in code and docs, Spanish in domain data)
 
@@ -95,6 +108,11 @@ The project does not start from domain expertise, so these are reasonable assump
 |---|---|---|
 | claim | siniestro | The event the policyholder claims for (a crash, broken glass, a theft). |
 | claim notification | declaración de siniestro | The structured report that opens a claim: policy, date of loss and declared claim type. |
+| claim type | tipo de siniestro | What the claim is for. One of the four types below. |
+| collision | colisión | A collision between two vehicles. The claim is for own damage. |
+| glass | lunas | Broken windscreen, rear window, side windows or factory-fitted glass roof. |
+| theft | robo | Theft of the vehicle or its fixed parts, including damage from an attempt. |
+| hail | granizo | Damage to the vehicle from the direct impact of hail. |
 | date of loss | fecha de ocurrencia | The day the claimed event happened. |
 | European accident statement | parte amistoso (declaración amistosa de accidente) | The form filled in and signed by the drivers involved in a collision. |
 | claims handler | tramitador | The insurer's employee who manages the claim and decides. |

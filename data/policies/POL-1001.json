@@ -1,0 +1,12 @@
+{
+  "policy_id": "POL-1001",
+  "coverage_tier": "third_party",
+  "deductible_eur": null,
+  "valid_from": "2026-01-15",
+  "valid_to": "2027-01-14",
+  "vehicle": {
+    "licence_plate": "1001ZBC",
+    "make": "Seat",
+    "model": "Ibiza"
+  }
+}

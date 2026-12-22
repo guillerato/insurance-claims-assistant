@@ -1,0 +1,12 @@
+{
+  "policy_id": "POL-1005",
+  "coverage_tier": "extended_third_party",
+  "deductible_eur": null,
+  "valid_from": "2025-03-01",
+  "valid_to": "2026-02-28",
+  "vehicle": {
+    "licence_plate": "1005ZGH",
+    "make": "Peugeot",
+    "model": "208"
+  }
+}

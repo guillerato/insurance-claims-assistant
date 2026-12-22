@@ -1,0 +1,27 @@
+{
+  "notification": {
+    "policy_id": "POL-1002",
+    "date_of_loss": "2026-06-03",
+    "declared_claim_type": "collision"
+  },
+  "description": "Al salir de una rotonda, otro coche cambió de carril y me golpeó en el lateral izquierdo. Tengo las dos puertas abolladas y quiero que me arreglen el coche.",
+  "statement": {
+    "accident_date": "2026-06-03",
+    "place": "Rotonda de la Estación, Puebla del Encinar",
+    "vehicle_a": {
+      "licence_plate": "1002ZCD",
+      "make_and_model": "Renault Clio",
+      "driver_name": "Tomás Berlanga Ochoa",
+      "insurer_name": "Seguros Valdebruma",
+      "visible_damage": "Puertas delantera y trasera del lado izquierdo"
+    },
+    "vehicle_b": {
+      "licence_plate": "7725ZMN",
+      "make_and_model": "Citroën C4",
+      "driver_name": "Lucía Ferreiro Sanz",
+      "insurer_name": "Mutua Alborín",
+      "visible_damage": "Aleta delantera derecha",
+      "remarks": "Cambié de carril para tomar la salida."
+    }
+  }
+}

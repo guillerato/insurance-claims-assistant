@@ -1,0 +1,12 @@
+{
+  "policy_id": "POL-1003",
+  "coverage_tier": "comprehensive",
+  "deductible_eur": 300,
+  "valid_from": "2026-03-10",
+  "valid_to": "2027-03-09",
+  "vehicle": {
+    "licence_plate": "1003ZDF",
+    "make": "Toyota",
+    "model": "Corolla"
+  }
+}

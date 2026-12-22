@@ -1,0 +1,12 @@
+{
+  "policy_id": "POL-1004",
+  "coverage_tier": "comprehensive",
+  "deductible_eur": null,
+  "valid_from": "2026-01-01",
+  "valid_to": "2026-12-31",
+  "vehicle": {
+    "licence_plate": "1004ZFG",
+    "make": "Skoda",
+    "model": "Octavia"
+  }
+}
