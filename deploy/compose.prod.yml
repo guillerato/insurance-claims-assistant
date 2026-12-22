@@ -1,15 +1,16 @@
 # Production stack on the VPS, deployed by Dokploy as one Compose service (ADR-0012).
 #
 # Dokploy settings this file relies on:
-# - Advanced → Utilities → "Isolated Deployments" ON. Dokploy then puts every service on a
-#   per-project network and connects Traefik to it, so `postgres` and `qdrant` resolve only to
-#   this project's containers, never to another project's on the shared dokploy-network.
-#   That is why this file declares no networks.
+# - Networks (Advanced → Networks; Isolated Deployments is deprecated in Dokploy v0.31 and OFF):
+#   `api` stays on the shared dokploy-network so Traefik can reach it. `claims-postgres` and
+#   `claims-qdrant` have "Detach dokploy-network" ON, so they are on this project's default
+#   network only, where `api` reaches them. Other projects share dokploy-network (another one
+#   has a service named `postgres`), so the dependencies carry the `claims-` prefix: `api` must
+#   never resolve a name to another project's container. Keep the prefix on any new service.
 # - Auto Deploy OFF: CI triggers the deploy after it has published the image (ci.yml, `publish`).
 # - Domain on service `api`, container port 8000, HTTPS with Let's Encrypt. Traefik routes to the
 #   container, so nothing publishes a host port.
-# - The GHCR package must be public (or the VPS logged in to ghcr.io): Dokploy pulls the image
-#   without registry credentials, and a newly pushed package may start out private.
+# - The GHCR package is public: Dokploy pulls the image without registry credentials.
 # - Environment tab: Dokploy writes it to `.env` next to this file. POSTGRES_PASSWORD is required;
 #   API_IMAGE_TAG (default `latest`) pins an image such as `sha-1a2b3c4` for a rollback.
 
@@ -22,13 +23,13 @@ services:
       - path: .env
         required: false
     depends_on:
-      postgres:
+      claims-postgres:
         condition: service_healthy
-      qdrant:
+      claims-qdrant:
         condition: service_started
     restart: unless-stopped
 
-  postgres:
+  claims-postgres:
     image: postgres:18-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -46,7 +47,7 @@ services:
       retries: 5
     restart: unless-stopped
 
-  qdrant:
+  claims-qdrant:
     image: qdrant/qdrant:v1.20.4-unprivileged
     volumes:
       - qdrant-data:/qdrant/storage
