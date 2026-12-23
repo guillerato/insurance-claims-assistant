@@ -1,0 +1,116 @@
+# Coverage rules (ADR-0004). Each rule names the policy wording clause that backs its verdict
+# (data/policy_wording/condiciones-generales-auto.md).
+#
+# - policy_in_force is mandatory: whether the date of loss is within the validity period.
+# - claim_type or coverage_tier left out means any.
+# - At most one rule may apply to a claim, so the order here is irrelevant.
+# - Human review is not a verdict for a rule: the engine sends a case there.
+
+rules:
+  # Outside the validity period no cover applies, whatever the claim type or tier.
+  - id: outside-validity-period
+    when:
+      policy_in_force: false
+    verdict: not_covered
+    clause_id: "2.5.2"
+
+  # Collision: the claim is for own damage, which only comprehensive includes.
+  - id: collision-third-party
+    when:
+      policy_in_force: true
+      claim_type: collision
+      coverage_tier: third_party
+    verdict: not_covered
+    clause_id: "2.2.2"
+
+  - id: collision-extended-third-party
+    when:
+      policy_in_force: true
+      claim_type: collision
+      coverage_tier: extended_third_party
+    verdict: not_covered
+    clause_id: "2.3.2"
+
+  - id: collision-comprehensive
+    when:
+      policy_in_force: true
+      claim_type: collision
+      coverage_tier: comprehensive
+    verdict: covered
+    clause_id: "3.1.1"
+    deductible_applies: true # own damage only (3.2.1); it never changes the verdict (3.2.2)
+
+  # Glass
+  - id: glass-third-party
+    when:
+      policy_in_force: true
+      claim_type: glass
+      coverage_tier: third_party
+    verdict: not_covered
+    clause_id: "2.2.2"
+
+  - id: glass-extended-third-party
+    when:
+      policy_in_force: true
+      claim_type: glass
+      coverage_tier: extended_third_party
+    verdict: covered
+    clause_id: "4.1.1"
+
+  - id: glass-comprehensive
+    when:
+      policy_in_force: true
+      claim_type: glass
+      coverage_tier: comprehensive
+    verdict: covered
+    clause_id: "4.1.1"
+
+  # Theft
+  - id: theft-third-party
+    when:
+      policy_in_force: true
+      claim_type: theft
+      coverage_tier: third_party
+    verdict: not_covered
+    clause_id: "2.2.2"
+
+  - id: theft-extended-third-party
+    when:
+      policy_in_force: true
+      claim_type: theft
+      coverage_tier: extended_third_party
+    verdict: covered
+    clause_id: "5.1.1"
+
+  - id: theft-comprehensive
+    when:
+      policy_in_force: true
+      claim_type: theft
+      coverage_tier: comprehensive
+    verdict: covered
+    clause_id: "5.1.1"
+
+  # Hail
+  - id: hail-third-party
+    when:
+      policy_in_force: true
+      claim_type: hail
+      coverage_tier: third_party
+    verdict: not_covered
+    clause_id: "2.2.2"
+
+  - id: hail-extended-third-party
+    when:
+      policy_in_force: true
+      claim_type: hail
+      coverage_tier: extended_third_party
+    verdict: covered
+    clause_id: "6.1.1"
+
+  - id: hail-comprehensive
+    when:
+      policy_in_force: true
+      claim_type: hail
+      coverage_tier: comprehensive
+    verdict: covered
+    clause_id: "6.1.1"
