@@ -1,13 +1,44 @@
-# insurance-claims-assistant
+# Insurance Claims Assistant
 
 [![CI](https://github.com/guillerato/insurance-claims-assistant/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/guillerato/insurance-claims-assistant/actions/workflows/ci.yml)
 
-AI assistant for motor insurance claims triage: FastAPI + LlamaIndex RAG + LangGraph. Coverage rules decide the verdict and cite the policy clause; the LLM only extracts signals and writes the justification.
-All data (insurer, policies, customers, claims) is fictitious. See [docs/vision.md](docs/vision.md) and the decisions in [docs/adr/](docs/adr/).
+This project is building an assistant for claims handlers, the people at a car insurer who decide whether a claim is covered. For each claim, it will suggest an answer (covered, not covered, or "a person should look at this") and show the policy clause behind it.
+
+**All data is fictitious.** The insurer, policies, customers and claims are invented. The project is still being built, and [What works today](#what-works-today) shows how far it has got.
+
+**Tech stack:** Python, FastAPI, Pydantic, Docker and GitHub Actions today. Planned: LangGraph, RAG (with LlamaIndex), Qdrant, Postgres, Anthropic's Claude models and Azure deployment.
+
+## An example
+
+- **The claim:** a stone thrown up by a lorry cracks a customer's windscreen on the motorway. Their policy is "extended third-party", the middle of three levels of cover, and it was valid that day.
+- **The verdict:** covered.
+- **The clause behind it:** 4.1.1, "Rotura de lunas" (broken glass). It says the insurer pays to repair or replace the car's glass when it breaks for reasons such as a stone impact.
+
+The same broken windscreen on a basic "third-party" policy is not covered, because clause 2.2.2 leaves glass out. The policy text is in Spanish because the invented insurer is Spanish.
+
+## How it decides
+
+1. **The AI reads and explains.** A language model (LLM) will read the customer's description, look for warning signs, and write the explanation for the claims handler. This step is planned.
+2. **The rules decide.** Fixed, written rules compare the type of claim, the date and the policy, and each rule names its clause. The AI can never approve or reject a claim. This step works today.
+3. **A person reviews the doubtful cases.** If the description contradicts the claim, or suggests something like alcohol, the rules give no answer and mark the case for a person. That check works today, but the AI that will spot those signs and the screen where a person will decide are planned.
+
+## What works today
+
+**Working:**
+- The rules, for four types of claim (collision, broken glass, theft and hail) and three levels of cover.
+- An invented policy document, plus sample customer policies and claims.
+- A safety check: the service does not start if a rule points to a clause that does not exist.
+- The service is online and updates automatically when the main version of the code changes, but it does not accept claims yet.
+
+**Planned:**
+- First: the AI steps, sending in a claim and getting an answer, accuracy and cost measurements, and a demo with ready-made examples.
+- Later: a web page for claims handlers, and approving doubtful cases from a phone.
+
+The full plan is in the [product vision](docs/vision.md), and the reasons behind each technical choice are in the [decision records](docs/adr/).
 
 ## Demo
 
-https://claims.guillerato.dev: for now only `GET /health` and the interactive docs at https://claims.guillerato.dev/docs. Claims triage arrives with the next issues.
+https://claims.guillerato.dev/docs is a technical page that shows the service is running. You cannot try a claim there yet.
 
 ## Run locally
 
