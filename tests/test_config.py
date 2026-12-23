@@ -4,6 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from claims_assistant.config import Settings
+from claims_assistant.rag.download_model import DEFAULT_MODEL_PATH
 
 ENV_EXAMPLE = Path(__file__).resolve().parents[1] / ".env.example"
 
@@ -17,6 +18,8 @@ def test_defaults() -> None:
     assert settings.policy_wording_path == Path("data/policy_wording/condiciones-generales-auto.md")
     assert str(settings.policy_api_url) == "http://localhost:8001/"
     assert settings.policy_api_timeout_seconds == 3
+    assert str(settings.qdrant_url) == "http://localhost:6333/"
+    assert settings.embedding_model_path == DEFAULT_MODEL_PATH
 
 
 def test_reads_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -26,6 +29,8 @@ def test_reads_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("POLICY_WORDING_PATH", "/etc/claims/wording.md")
     monkeypatch.setenv("POLICY_API_URL", "http://policy-api:8000")
     monkeypatch.setenv("POLICY_API_TIMEOUT_SECONDS", "1.5")
+    monkeypatch.setenv("QDRANT_URL", "http://qdrant:6333")
+    monkeypatch.setenv("EMBEDDING_MODEL_PATH", "/opt/model")
 
     settings = Settings(_env_file=None)
 
@@ -35,6 +40,8 @@ def test_reads_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.policy_wording_path == Path("/etc/claims/wording.md")
     assert str(settings.policy_api_url) == "http://policy-api:8000/"
     assert settings.policy_api_timeout_seconds == 1.5
+    assert str(settings.qdrant_url) == "http://qdrant:6333/"
+    assert settings.embedding_model_path == Path("/opt/model")
 
 
 def test_rejects_invalid_log_level(monkeypatch: pytest.MonkeyPatch) -> None:

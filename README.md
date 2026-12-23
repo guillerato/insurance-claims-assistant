@@ -6,7 +6,7 @@ This project is building an assistant for claims handlers, the people at a car i
 
 **All data is fictitious.** The insurer, policies, customers and claims are invented. The project is still being built, and [What works today](#what-works-today) shows how far it has got.
 
-**Tech stack:** Python, FastAPI, Pydantic, Docker and GitHub Actions today. Planned: LangGraph, RAG (with LlamaIndex), Qdrant, Postgres, Anthropic's Claude models and Azure deployment.
+**Tech stack:** Python, FastAPI, Pydantic, RAG (with LlamaIndex and Qdrant), Docker and GitHub Actions today. Planned: LangGraph, Postgres, Anthropic's Claude models and Azure deployment.
 
 ## An example
 
@@ -28,6 +28,7 @@ The same broken windscreen on a basic "third-party" policy is not covered, becau
 - The rules, for four types of claim (collision, broken glass, theft and hail) and three levels of cover.
 - An invented policy document, plus sample customer policies and claims.
 - A simulated policy system, as a separate service, and the client that will look up policies in it. If that system is down, the client gives up after 10.5 seconds at most, so the claim can go to a person.
+- A search that finds the policy clauses related to a claim. In 13 of 13 test cases, the right clause is among the first 5 results. With the first model, searching with the customer's own words, it was 2 of 13. The 13 searches were short phrases written by hand, and the search is not connected to the claim flow yet.
 - A safety check: the service does not start if a rule points to a clause that does not exist.
 - The service is online and updates automatically when the main version of the code changes, but it does not accept claims yet.
 
@@ -61,30 +62,40 @@ uv run uvicorn --factory mock_services.policy_api.app:create_app --port 8001
 
 To see how failures are handled, turn on its [failure mode](mock_services/policy_api/README.md#failure-mode).
 
+The policy search needs its model (about 640 MB, downloaded once), Qdrant and the policy text loaded into it:
+
+```bash
+uv run python -m claims_assistant.rag.download_model
+docker compose up -d qdrant
+uv run python -m claims_assistant.rag.ingest
+```
+
+The last command prints `118 clauses indexed, 0 deleted`. Run it again whenever the policy text changes.
+
 ### With Docker
 
 ```bash
 docker compose up --build
 ```
 
-This starts the API (same image as in deployment), the simulated policy API (`127.0.0.1:8001`), Postgres and Qdrant, with data in named volumes. The API reads `.env` if it exists. Postgres (`127.0.0.1:5432`, database `claims`, user and password `postgres`) and Qdrant (`127.0.0.1:6333` and `6334`) listen on localhost only. Override `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` or `POSTGRES_HOST_PORT` in the shell or in `.env`; they configure the containers, not the app. `docker compose down --volumes` also deletes the data.
+This starts the API (same image as in deployment), the simulated policy API (`127.0.0.1:8001`), Postgres and Qdrant, with data in named volumes. It also loads the policy text into Qdrant: the `ingest` service does that and exits. The image already includes the search model. The API reads `.env` if it exists. Postgres (`127.0.0.1:5432`, database `claims`, user and password `postgres`) and Qdrant (`127.0.0.1:6333` and `6334`) listen on localhost only. Override `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` or `POSTGRES_HOST_PORT` in the shell or in `.env`; they configure the containers, not the app. `docker compose down --volumes` also deletes the data.
 
 ## Checks
 
 ```bash
 uv run ruff check .
 uv run ruff format --check .
-uv run mypy src tests .claude/hooks
+uv run mypy src tests evals .claude/hooks
 uv run pytest
 ```
 
-Tests marked `integration` need a local Postgres or Qdrant and are skipped when it is not reachable. Override the addresses with `INTEGRATION_POSTGRES_ADDRESS` and `INTEGRATION_QDRANT_ADDRESS` (`host:port`). Run `uv run pytest -m "not integration"` to leave them out entirely.
+Tests marked `integration` need a local Postgres or Qdrant, or the search model, and are skipped when it is missing. In CI, `INTEGRATION_REQUIRED=qdrant,model` makes them fail instead. Override the addresses with `INTEGRATION_POSTGRES_ADDRESS` and `INTEGRATION_QDRANT_ADDRESS` (`host:port`). Run `uv run pytest -m "not integration"` to leave them out entirely.
 
 ## Deployment
 
 The demo runs on a VPS with [Dokploy](https://dokploy.com/), which provides the environment variables and HTTPS (Traefik with Let's Encrypt). See [ADR-0012](docs/adr/0012-deployment.md).
 
 - **On merge to `main`**: after `checks` and `docker` pass, the CI `publish` job pushes `ghcr.io/guillerato/insurance-claims-assistant` tagged `latest` and `sha-<short>`. It then calls the Dokploy API (`compose.deploy`), and Dokploy pulls the image and restarts the stack. No manual step is needed. To redeploy by hand, re-run the `publish` job or click Deploy in Dokploy.
-- **Stack**: one Dokploy Compose service from [deploy/compose.prod.yml](deploy/compose.prod.yml) with `api`, `claims-postgres` and `claims-qdrant`. The file's header lists the Dokploy settings it relies on: Auto Deploy off, the domain on `api` (port 8000), and the dependencies detached from the shared `dokploy-network`.
+- **Stack**: one Dokploy Compose service from [deploy/compose.prod.yml](deploy/compose.prod.yml) with `api`, `claims-postgres`, `claims-qdrant` and `claims-ingest`, which loads the policy text into Qdrant on every deploy and exits. The file's header lists the Dokploy settings it relies on: Auto Deploy off, the domain on `api` (port 8000), and the dependencies detached from the shared `dokploy-network`.
 - **Secrets**: none in the repo. The app and container settings (`POSTGRES_PASSWORD`, …) live in the Dokploy Environment tab. The deploy credentials (`DOKPLOY_URL`, `DOKPLOY_API_KEY`, `DOKPLOY_COMPOSE_ID`) are secrets of the GitHub `production` environment, which is limited to `main`.
 - **Rollback**: set `API_IMAGE_TAG` to an earlier `sha-<short>` tag in Dokploy and deploy. While it is set, merges still publish but the VPS keeps running the pinned image; remove it and deploy to go back to `latest`.

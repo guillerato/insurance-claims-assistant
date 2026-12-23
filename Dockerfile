@@ -1,7 +1,11 @@
 # syntax=docker/dockerfile:1
 
-# Build stage: resolve the locked dependencies, then install the project, into /app/.venv.
-FROM python:3.14-slim AS builder
+# Dependencies, embedding model and our own code reach the image in separate layers, so an ordinary
+# merge only changes the last one, which is small. Keep each stage free of files it does not need:
+# whatever it copies or mounts decides when its layer, and the download on the server, is renewed.
+
+# Dependencies stage: the locked dependencies, without the project, into /app/.venv.
+FROM python:3.14-slim AS dependencies
 
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
 
@@ -11,36 +15,45 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
-# Dependencies only, in their own layer: it is rebuilt only when pyproject.toml or uv.lock change.
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     uv sync --locked --no-dev --no-install-project
 
-# The project itself, installed as a regular package so the runtime stage needs no sources.
-# Only named paths are copied: nothing else from the build context reaches the image.
-COPY pyproject.toml uv.lock README.md ./
-COPY src ./src
+
+# Model stage: the embedding model (ADR-0016). It has its own huggingface-hub, not the one in
+# uv.lock, so that updating a dependency does not download the model again.
+FROM python:3.14-slim AS model
+
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
+COPY src/claims_assistant/rag/download_model.py /download_model.py
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev --no-editable
+    uv run --no-project --with huggingface-hub==2.8.0 python /download_model.py /model \
+    && rm -rf /model/.cache
 
 
-# Runtime stage: the virtual environment, the files read at startup and an unprivileged user.
+# Runtime stage: the layers above, the files read at startup, our code and an unprivileged user.
 FROM python:3.14-slim
 
 RUN groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
 
-# Owned by root, so the app user can read and run it but not change it.
-COPY --from=builder /app/.venv /app/.venv
+# Owned by root, so the app user can read and run it but not change it. `--link` keeps each layer
+# independent: new dependencies do not renew the model's layer, although it comes after theirs.
+COPY --link --from=dependencies /app/.venv /app/.venv
+# The default of EMBEDDING_MODEL_PATH.
+COPY --link --from=model /model /app/.models/jina-embeddings-v2-base-es
 # Read at startup (RULES_PATH and POLICY_WORDING_PATH). The sample claims stay out.
 COPY rules /app/rules
 COPY data/policy_wording /app/data/policy_wording
 # The simulated policy API runs from this same image with another command (ADR-0012: one image).
 COPY mock_services /app/mock_services
 COPY data/policies /app/data/policies
+# Our own code goes last and outside the virtual environment: it changes on almost every merge.
+COPY src /app/src
 
 ENV PATH="/app/.venv/bin:$PATH" \
+    PYTHONPATH=/app/src \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 

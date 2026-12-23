@@ -1,9 +1,13 @@
 """Shared test configuration.
 
-Tests marked `integration` need a local service container. Use
-`@pytest.mark.integration("postgres")` or `@pytest.mark.integration("qdrant")`; the test is
-skipped when the service does not accept a TCP connection. Override the address with the
-environment variable named in `INTEGRATION_SERVICES` (format `host:port`).
+Tests marked `integration` need a local service container, the embedding model or both, for example
+`@pytest.mark.integration("qdrant", "model")`. The test is skipped when a service does not accept a
+TCP connection or the model is not downloaded. Override a service's address with the environment
+variable named in `INTEGRATION_SERVICES` (format `host:port`).
+
+`INTEGRATION_REQUIRED` (such as `qdrant,model`) lists what must be there: the test then fails
+instead of being skipped. CI sets it, so these tests cannot silently stop running. An unknown name
+stops pytest at once.
 """
 
 import os
@@ -12,6 +16,7 @@ import socket
 import pytest
 
 from claims_assistant.config import Settings
+from claims_assistant.rag.download_model import DEFAULT_MODEL_PATH, MODEL_FILES
 
 # service name -> (environment variable with "host:port", default address)
 INTEGRATION_SERVICES: dict[str, tuple[str, str]] = {
@@ -19,11 +24,13 @@ INTEGRATION_SERVICES: dict[str, tuple[str, str]] = {
     "qdrant": ("INTEGRATION_QDRANT_ADDRESS", "localhost:6333"),
 }
 
+MODEL = "model"
+
 _PROBE_TIMEOUT_SECONDS = 0.5
 _reachable: dict[str, bool] = {}
 
 
-def _service_address(service: str) -> str:
+def service_address(service: str) -> str:
     env_var, default = INTEGRATION_SERVICES[service]
     return os.environ.get(env_var, default)
 
@@ -39,20 +46,55 @@ def _is_reachable(address: str) -> bool:
     return _reachable[address]
 
 
+def parse_required(value: str) -> set[str]:
+    """Read INTEGRATION_REQUIRED. A typo is an error: ignoring it would skip the tests again."""
+    names = {name.strip() for name in value.split(",")} - {""}
+    known = {*INTEGRATION_SERVICES, MODEL}
+    if unknown := names - known:
+        raise pytest.UsageError(
+            f"INTEGRATION_REQUIRED has unknown names {sorted(unknown)}; "
+            f"use {', '.join(sorted(known))}"
+        )
+    return names
+
+
+def _required() -> set[str]:
+    return parse_required(os.environ.get("INTEGRATION_REQUIRED", ""))
+
+
+def pytest_configure() -> None:
+    """Check the setting even when no integration test is selected."""
+    _required()
+
+
 def pytest_runtest_setup(item: pytest.Item) -> None:
     marker = item.get_closest_marker("integration")
     if marker is None:
         return
-    service = marker.args[0] if marker.args else marker.kwargs.get("service")
-    if service not in INTEGRATION_SERVICES:
-        known = ", ".join(sorted(INTEGRATION_SERVICES))
+    known = {*INTEGRATION_SERVICES, MODEL}
+    if not marker.args or not known.issuperset(marker.args):
         pytest.fail(
-            f"integration marker needs a known service ({known}), got {service!r}",
+            f"integration marker needs one or more of {sorted(known)}, got {marker.args!r}",
             pytrace=False,
         )
-    address = _service_address(service)
-    if not _is_reachable(address):
-        pytest.skip(f"{service} not reachable at {address}")
+    required = _required()
+    problems = {need: problem for need in marker.args if (problem := _missing(need))}
+    # Required ones first: skipping for an optional one would hide that a required one is missing.
+    for need, problem in problems.items():
+        if need in required:
+            pytest.fail(f"{problem}, and INTEGRATION_REQUIRED lists it", pytrace=False)
+    if problems:
+        pytest.skip("; ".join(problems.values()))
+
+
+def _missing(need: str) -> str | None:
+    """Say what is wrong with a service or the model, or None if the test can use it."""
+    if need == MODEL:
+        if all((DEFAULT_MODEL_PATH / name).is_file() for name in MODEL_FILES):
+            return None
+        return f"embedding model not downloaded to {DEFAULT_MODEL_PATH}"
+    address = service_address(need)
+    return None if _is_reachable(address) else f"{need} not reachable at {address}"
 
 
 @pytest.fixture(autouse=True)

@@ -22,7 +22,7 @@ Run each command and keep its output:
 ```bash
 uv run ruff check .
 uv run ruff format --check .
-uv run mypy src tests .claude/hooks
+uv run mypy src tests evals .claude/hooks
 uv run pytest
 ```
 If any of them fails, stop. Show the failing command and its output, and do not commit, push, or touch GitHub.

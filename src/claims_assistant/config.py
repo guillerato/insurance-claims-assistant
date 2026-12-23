@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     # Limit for each whole attempt. There are up to three, so it also bounds how long a claim waits.
     policy_api_timeout_seconds: Annotated[float, Field(gt=0, allow_inf_nan=False)] = 3.0
 
+    qdrant_url: HttpUrl = HttpUrl("http://localhost:6333")
+    # Folder written by `python -m claims_assistant.rag.download_model`.
+    embedding_model_path: Path = Path(".models/jina-embeddings-v2-base-es")
+
 
 @lru_cache
 def get_settings() -> Settings:

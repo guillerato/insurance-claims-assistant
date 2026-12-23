@@ -1,0 +1,93 @@
+[
+ {
+  "id": "Q1",
+  "type": "glass",
+  "expected": "4.1.1",
+  "description": "Iba por la autovía detrás de un camión, saltó una piedra y me ha rajado el parabrisas de lado a lado.",
+  "short": "rotura de lunas por impacto de piedra"
+ },
+ {
+  "id": "Q2",
+  "type": "collision",
+  "expected": "3.1.1",
+  "description": "Estaba parado en un ceda el paso y el coche de atrás no frenó. Me dio por detrás y el maletero ya no cierra.",
+  "short": "colisión por alcance, daños en la parte trasera del vehículo"
+ },
+ {
+  "id": "Q3",
+  "type": "hail",
+  "expected": "6.1.1",
+  "description": "Ayer por la tarde cayó una granizada tremenda y tengo el capó y el techo llenos de bollos.",
+  "short": "daños por granizo en capó y techo"
+ },
+ {
+  "id": "Q4",
+  "type": "theft",
+  "expected": "5.1.3",
+  "description": "Esta mañana tenía la cerradura forzada y el cuadro destrozado. Querían llevarse el coche, pero no pudieron arrancarlo.",
+  "short": "intento de robo del vehículo con cerradura forzada"
+ },
+ {
+  "id": "Q5",
+  "type": "theft",
+  "expected": "5.2.1",
+  "description": "Me rompieron la ventanilla y se llevaron el portátil y una maleta que había dejado en el asiento de atrás.",
+  "short": "robo de objetos personales del interior del vehículo"
+ },
+ {
+  "id": "C1",
+  "type": "collision",
+  "expected": "3.1.1",
+  "description": "Estaba parada en un semáforo en rojo y el coche de detrás no frenó a tiempo y me dio un golpe. Tengo el paragolpes trasero hundido y el maletero no cierra bien. Rellenamos el parte amistoso allí mismo.",
+  "short": "colisión por alcance con el vehículo detenido, daños traseros"
+ },
+ {
+  "id": "C2",
+  "type": "collision",
+  "expected": "3.1.1",
+  "description": "Al salir de una rotonda, otro coche cambió de carril y me golpeó en el lateral izquierdo. Tengo las dos puertas abolladas y quiero que me arreglen el coche.",
+  "short": "colisión lateral con otro vehículo, puertas abolladas"
+ },
+ {
+  "id": "C3",
+  "type": "glass",
+  "expected": "4.1.1",
+  "description": "Iba por la autovía y una piedra que levantó un camión me dio en el parabrisas. Al principio era un impacto pequeño, pero al llegar a casa la grieta ya cruzaba medio cristal.",
+  "short": "rotura de parabrisas por impacto de piedra"
+ },
+ {
+  "id": "C4",
+  "type": "glass",
+  "expected": "4.1.1",
+  "description": "Esta mañana he encontrado rota la luneta trasera del coche. Estaba aparcado en mi calle y debajo había una rama grande caída de un árbol. No hay más daños.",
+  "short": "rotura de luneta trasera por caída de una rama"
+ },
+ {
+  "id": "C5",
+  "type": "hail",
+  "expected": "6.1.1",
+  "description": "El día 14 por la tarde cayó una granizada muy fuerte mientras el coche estaba aparcado en la calle. El capó y el techo han quedado llenos de bollos pequeños.",
+  "short": "daños por granizo en capó y techo, vehículo estacionado"
+ },
+ {
+  "id": "C6",
+  "type": "hail",
+  "expected": "6.1.1",
+  "description": "El granizo me ha dejado abolladuras por todo el techo y el capó. El coche estaba aparcado delante de casa. No recuerdo qué día fue exactamente.",
+  "short": "abolladuras por granizo en techo y capó"
+ },
+ {
+  "id": "C7",
+  "type": "theft",
+  "expected": "5.1.1",
+  "description": "Dejé el coche cerrado y aparcado en la calle por la noche y por la mañana ya no estaba. Tengo las dos llaves en casa. He llamado a la grúa municipal y no se lo han llevado ellos. Ya he puesto la denuncia en comisaría.",
+  "short": "robo del vehículo completo estacionado en la calle"
+ },
+ {
+  "id": "C8",
+  "type": "theft",
+  "expected": "5.1.1",
+  "description": "Me han robado el coche del aparcamiento del centro comercial mientras hacía la compra. Lo dejé cerrado y conservo las llaves. La policía ya tiene la denuncia.",
+  "short": "robo del vehículo completo en un aparcamiento"
+ }
+]

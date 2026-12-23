@@ -8,6 +8,8 @@
 #
 # `policy-api` simulates the insurer's policy system. Set POLICY_API_FAILURE_MODE=true in the shell or
 # in `.env` to make its reserved policy IDs fail (see mock_services/policy_api/README.md).
+#
+# `ingest` indexes the policy wording in Qdrant and exits. It is safe to repeat.
 
 services:
   api:
@@ -16,11 +18,19 @@ services:
       - path: .env
         required: false
     environment:
-      # Wins over `.env`, where the URL is the one for running without Docker.
+      # These win over `.env`, whose values are the ones for running without Docker.
       POLICY_API_URL: http://policy-api:8000
+      QDRANT_URL: http://qdrant:6333
+      EMBEDDING_MODEL_PATH: .models/jina-embeddings-v2-base-es
     ports:
       - "8000:8000"
     depends_on:
+      # Not required: the API starts even if the ingestion fails, because retrieval is optional
+      # (ADR-0008). Without this entry `docker compose up --wait` would fail: it takes a container
+      # that exits for an error, even with code 0, unless another service waits for it to complete.
+      ingest:
+        condition: service_completed_successfully
+        required: false
       policy-api:
         condition: service_started
       postgres:
@@ -28,6 +38,23 @@ services:
       qdrant:
         condition: service_started
     restart: unless-stopped
+
+  # Same image as `api`. It waits for Qdrant, indexes the wording that ships in the image and exits.
+  ingest:
+    build: .
+    command: ["python", "-m", "claims_assistant.rag.ingest"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      EMBEDDING_MODEL_PATH: .models/jina-embeddings-v2-base-es
+    depends_on:
+      qdrant:
+        condition: service_started
+    healthcheck:
+      disable: true # the image's HEALTHCHECK asks the API
+    restart: "no"
 
   # Same image as `api`, whose HEALTHCHECK also fits: this service answers /health on port 8000 too.
   policy-api:
