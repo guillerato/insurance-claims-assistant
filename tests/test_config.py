@@ -15,6 +15,8 @@ def test_defaults() -> None:
     assert settings.log_level == "INFO"
     assert settings.rules_path == Path("rules/coverage.yaml")
     assert settings.policy_wording_path == Path("data/policy_wording/condiciones-generales-auto.md")
+    assert str(settings.policy_api_url) == "http://localhost:8001/"
+    assert settings.policy_api_timeout_seconds == 3
 
 
 def test_reads_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -22,6 +24,8 @@ def test_reads_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LOG_LEVEL", "DEBUG")
     monkeypatch.setenv("RULES_PATH", "/etc/claims/rules.yaml")
     monkeypatch.setenv("POLICY_WORDING_PATH", "/etc/claims/wording.md")
+    monkeypatch.setenv("POLICY_API_URL", "http://policy-api:8000")
+    monkeypatch.setenv("POLICY_API_TIMEOUT_SECONDS", "1.5")
 
     settings = Settings(_env_file=None)
 
@@ -29,10 +33,30 @@ def test_reads_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.log_level == "DEBUG"
     assert settings.rules_path == Path("/etc/claims/rules.yaml")
     assert settings.policy_wording_path == Path("/etc/claims/wording.md")
+    assert str(settings.policy_api_url) == "http://policy-api:8000/"
+    assert settings.policy_api_timeout_seconds == 1.5
 
 
 def test_rejects_invalid_log_level(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LOG_LEVEL", "LOUD")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("POLICY_API_URL", "policy-api:8000"),
+        ("POLICY_API_TIMEOUT_SECONDS", "0"),
+        ("POLICY_API_TIMEOUT_SECONDS", "inf"),
+        ("POLICY_API_TIMEOUT_SECONDS", "nan"),
+    ],
+)
+def test_rejects_unusable_policy_api_settings(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setenv(name, value)
 
     with pytest.raises(ValidationError):
         Settings(_env_file=None)

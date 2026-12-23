@@ -2,8 +2,9 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
+from pydantic import Field, HttpUrl
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
@@ -20,6 +21,10 @@ class Settings(BaseSettings):
     # Relative to the working directory: the repo root locally, /app in the image.
     rules_path: Path = Path("rules/coverage.yaml")
     policy_wording_path: Path = Path("data/policy_wording/condiciones-generales-auto.md")
+
+    policy_api_url: HttpUrl = HttpUrl("http://localhost:8001")
+    # Limit for each whole attempt. There are up to three, so it also bounds how long a claim waits.
+    policy_api_timeout_seconds: Annotated[float, Field(gt=0, allow_inf_nan=False)] = 3.0
 
 
 @lru_cache

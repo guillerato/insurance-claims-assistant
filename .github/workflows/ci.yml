@@ -100,6 +100,35 @@ jobs:
               raise SystemExit("unexpected outcome")
           PY
 
+      # The real client against the simulated policy API, over the compose network. Failure mode is
+      # off, so the reserved ID that would give a 500 must be an ordinary unknown policy.
+      - name: Smoke test the policy API
+        run: |
+          docker compose exec -T api python - <<'PY'
+          import asyncio
+
+          import httpx
+
+          from claims_assistant.adapters.policy_client import PolicyClient, PolicyNotFound
+          from claims_assistant.config import Settings
+
+
+          async def main() -> None:
+              settings = Settings()
+              async with httpx.AsyncClient(base_url=str(settings.policy_api_url)) as http:
+                  client = PolicyClient(http, attempt_timeout=settings.policy_api_timeout_seconds)
+                  print(await client.get_policy("POL-1002"))
+                  try:
+                      await client.get_policy("POL-9500")
+                  except PolicyNotFound as error:
+                      print("failure mode is off:", error)
+                  else:
+                      raise SystemExit("POL-9500 returned a policy")
+
+
+          asyncio.run(main())
+          PY
+
       - name: Logs on failure
         if: failure()
         run: docker compose logs

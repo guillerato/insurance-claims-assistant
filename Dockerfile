@@ -33,9 +33,12 @@ RUN groupadd --system --gid 10001 app \
 
 # Owned by root, so the app user can read and run it but not change it.
 COPY --from=builder /app/.venv /app/.venv
-# Read at startup (RULES_PATH and POLICY_WORDING_PATH). The sample policies and claims stay out.
+# Read at startup (RULES_PATH and POLICY_WORDING_PATH). The sample claims stay out.
 COPY rules /app/rules
 COPY data/policy_wording /app/data/policy_wording
+# The simulated policy API runs from this same image with another command (ADR-0012: one image).
+COPY mock_services /app/mock_services
+COPY data/policies /app/data/policies
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \

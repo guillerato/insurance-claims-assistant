@@ -5,6 +5,9 @@
 # not app settings: compose takes them from the shell or from `.env`, falling back to the local-dev
 # defaults below. Postgres and Qdrant listen on 127.0.0.1 only. Set POSTGRES_HOST_PORT if another
 # Postgres already uses 5432 on the host (and point INTEGRATION_POSTGRES_ADDRESS at it for tests).
+#
+# `policy-api` simulates the insurer's policy system. Set POLICY_API_FAILURE_MODE=true in the shell or
+# in `.env` to make its reserved policy IDs fail (see mock_services/policy_api/README.md).
 
 services:
   api:
@@ -12,13 +15,28 @@ services:
     env_file:
       - path: .env
         required: false
+    environment:
+      # Wins over `.env`, where the URL is the one for running without Docker.
+      POLICY_API_URL: http://policy-api:8000
     ports:
       - "8000:8000"
     depends_on:
+      policy-api:
+        condition: service_started
       postgres:
         condition: service_healthy
       qdrant:
         condition: service_started
+    restart: unless-stopped
+
+  # Same image as `api`, whose HEALTHCHECK also fits: this service answers /health on port 8000 too.
+  policy-api:
+    build: .
+    command: ["uvicorn", "--factory", "mock_services.policy_api.app:create_app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      POLICY_API_FAILURE_MODE: ${POLICY_API_FAILURE_MODE:-false}
+    ports:
+      - "127.0.0.1:8001:8000"
     restart: unless-stopped
 
   postgres:

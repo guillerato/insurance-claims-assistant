@@ -1,0 +1,12 @@
+{
+  "policy_id": "POL-9200",
+  "coverage_tier": "extended_third_party",
+  "deductible_eur": null,
+  "valid_from": "2026-01-01",
+  "valid_to": "2026-12-31",
+  "vehicle": {
+    "licence_plate": "9200ZHJ",
+    "make": "Opel",
+    "model": "Corsa"
+  }
+}

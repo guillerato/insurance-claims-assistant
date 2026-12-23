@@ -60,3 +60,9 @@ def _isolated_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
     """Hide the developer's settings variables so every test starts from the defaults."""
     for name in Settings.model_fields:
         monkeypatch.delenv(name.upper(), raising=False)
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    """Run tests marked `anyio` on asyncio, the event loop the app uses."""
+    return "asyncio"
