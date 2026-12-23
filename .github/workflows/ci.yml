@@ -68,6 +68,38 @@ jobs:
           echo "api runs as uid ${uid}"
           test "${uid}" != "0"
 
+      # There is no claims endpoint yet (#11), so this runs the engine inside the container, on the
+      # rules and the wording that ship in the image.
+      - name: Smoke test a coverage rule
+        run: |
+          docker compose exec -T api python - <<'PY'
+          from claims_assistant.api.startup import load_coverage
+          from claims_assistant.config import Settings
+          from claims_assistant.domain import ClaimFacts, ClaimNotification, Policy
+          from claims_assistant.rules import evaluate
+
+          rules, _ = load_coverage(Settings())
+          notification = ClaimNotification.model_validate(
+              {"policy_id": "CI-1", "date_of_loss": "2026-07-21", "declared_claim_type": "glass"}
+          )
+          facts = ClaimFacts.model_validate(
+              {"classified_claim_type": "glass", "exclusion_signals": [], "contradictions": []}
+          )
+          policy = Policy.model_validate(
+              {
+                  "policy_id": "CI-1",
+                  "coverage_tier": "extended_third_party",
+                  "valid_from": "2026-02-01",
+                  "valid_to": "2027-01-31",
+                  "vehicle": {"licence_plate": "1234BCD", "make": "Renault", "model": "Clio"},
+              }
+          )
+          outcome = evaluate(notification, facts, policy, rules)
+          print(outcome)
+          if (outcome.verdict, outcome.clause_id) != ("covered", "4.1.1"):
+              raise SystemExit("unexpected outcome")
+          PY
+
       - name: Logs on failure
         if: failure()
         run: docker compose logs

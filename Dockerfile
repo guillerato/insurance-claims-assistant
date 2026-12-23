@@ -25,7 +25,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-editable
 
 
-# Runtime stage: the virtual environment and an unprivileged user, nothing else.
+# Runtime stage: the virtual environment, the files read at startup and an unprivileged user.
 FROM python:3.14-slim
 
 RUN groupadd --system --gid 10001 app \
@@ -33,6 +33,9 @@ RUN groupadd --system --gid 10001 app \
 
 # Owned by root, so the app user can read and run it but not change it.
 COPY --from=builder /app/.venv /app/.venv
+# Read at startup (RULES_PATH and POLICY_WORDING_PATH). The sample policies and claims stay out.
+COPY rules /app/rules
+COPY data/policy_wording /app/data/policy_wording
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \

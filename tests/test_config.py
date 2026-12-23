@@ -13,16 +13,22 @@ def test_defaults() -> None:
 
     assert settings.app_name == "Insurance Claims Assistant"
     assert settings.log_level == "INFO"
+    assert settings.rules_path == Path("rules/coverage.yaml")
+    assert settings.policy_wording_path == Path("data/policy_wording/condiciones-generales-auto.md")
 
 
 def test_reads_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APP_NAME", "Asistente de siniestros")
     monkeypatch.setenv("LOG_LEVEL", "DEBUG")
+    monkeypatch.setenv("RULES_PATH", "/etc/claims/rules.yaml")
+    monkeypatch.setenv("POLICY_WORDING_PATH", "/etc/claims/wording.md")
 
     settings = Settings(_env_file=None)
 
     assert settings.app_name == "Asistente de siniestros"
     assert settings.log_level == "DEBUG"
+    assert settings.rules_path == Path("/etc/claims/rules.yaml")
+    assert settings.policy_wording_path == Path("/etc/claims/wording.md")
 
 
 def test_rejects_invalid_log_level(monkeypatch: pytest.MonkeyPatch) -> None:
