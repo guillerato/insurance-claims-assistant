@@ -6,7 +6,7 @@ Motor claims triage agent (100% fictitious data). Vision and glossary: `docs/vis
 - Install: `uv sync`
 - Tests: `uv run pytest`
 - Lint and format: `uv run ruff check . && uv run ruff format --check .`
-- Types: `uv run mypy src tests .claude/hooks`
+- Types: `uv run mypy src tests evals .claude/hooks`
 - Run locally: `docker compose up --build` (API at http://localhost:8000/docs)
 - Before calling anything done, run all four: ruff, format, mypy and pytest.
 
@@ -21,7 +21,7 @@ Motor claims triage agent (100% fictitious data). Vision and glossary: `docs/vis
 - The app does not start if `rules/coverage.yaml` is invalid or cites a clause ID that is missing from the policy wording.
 - `domain/` and `rules/` do no I/O (no network, no database, no file access) and import nothing but pydantic (including pydantic_core), yaml and the standard library: their loaders take text, and app startup reads the files. External clients live only in `adapters/` and `rag/`.
 - A failure of a required service (policy service, LLM) ends in human review with a reason, never in an unhandled exception. A retrieval failure only degrades the justification to the rule's clause and is recorded in the steps.
-- Tests never call a real LLM or the network: use the doubles in `tests/fakes/`. The only exception is tests marked `integration`, which use a local Postgres or Qdrant container and are skipped when it is not available.
+- Tests never call a real LLM or the network: use the doubles in `tests/fakes/`. The only exception is tests marked `integration`, which use a local Postgres or Qdrant container or the embedding model already on disk. They are skipped when it is missing, except in CI, where `INTEGRATION_REQUIRED` makes them fail.
 - Configuration only through environment variables (`pydantic-settings`); never secrets in code.
 - Code, identifiers, enum values (claim type, coverage tier, verdict, status, review reason), docs and commits in English. Free-text domain data (policy wording, policyholder description, free-text statement fields, justification for the claims handler) in Spanish; use the glossary for names.
 - Strict typing (mypy strict). No `Any` except at boundaries with external libraries.

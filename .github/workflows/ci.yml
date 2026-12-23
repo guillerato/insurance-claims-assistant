@@ -20,6 +20,11 @@ jobs:
     name: checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      qdrant:
+        image: qdrant/qdrant:v1.20.4-unprivileged
+        ports:
+          - 6333:6333
     steps:
       - uses: actions/checkout@v7
 
@@ -38,10 +43,24 @@ jobs:
         run: uv run ruff format --check .
 
       - name: Types (mypy)
-        run: uv run mypy src tests .claude/hooks
+        run: uv run mypy src tests evals .claude/hooks
 
+      # The script pins the model's revision, so its hash is enough to tell the cached copy apart.
+      - name: Restore the embedding model
+        uses: actions/cache@v6
+        with:
+          path: .models
+          key: embedding-model-${{ hashFiles('src/claims_assistant/rag/download_model.py') }}
+
+      # Tests never use the network: they need the model on disk. Does nothing if it was restored.
+      - name: Download the embedding model
+        run: uv run python -m claims_assistant.rag.download_model
+
+      # Without Qdrant or the model these tests fail here instead of being skipped.
       - name: Tests (pytest)
         run: uv run pytest
+        env:
+          INTEGRATION_REQUIRED: qdrant,model
 
   docker:
     name: docker
@@ -56,7 +75,7 @@ jobs:
           POSTGRES_PASSWORD=ci docker compose -f deploy/compose.prod.yml config --quiet
 
       # Builds the image locally (it is never pushed) and waits for every healthcheck,
-      # including the image's own HEALTHCHECK against /health.
+      # including the image's own HEALTHCHECK against /health, and for `ingest` to finish well.
       - name: Build and start the stack
         run: docker compose up --build --wait --wait-timeout 180
 
@@ -129,6 +148,29 @@ jobs:
           asyncio.run(main())
           PY
 
+      # `ingest` already ran once with the stack, so this is the second run: same clauses, no
+      # duplicates. It also proves that the model in the image loads as the unprivileged user.
+      - name: Repeat the ingestion
+        run: |
+          output="$(docker compose run --rm -T ingest)"
+          echo "${output}"
+          test "${output}" = "118 clauses indexed, 0 deleted"
+          docker compose exec -T api python - <<'PY'
+          from qdrant_client import QdrantClient
+
+          from claims_assistant.config import Settings
+          from claims_assistant.rag.client import qdrant_options
+          from claims_assistant.rag.embedding import FastEmbedEmbedding
+          from claims_assistant.rag.index import collection_name
+
+          settings = Settings()
+          collection = collection_name(FastEmbedEmbedding(settings.embedding_model_path))
+          points = QdrantClient(**qdrant_options(settings.qdrant_url)).count(collection).count
+          print(points, "points in", collection)
+          if points != 118:
+              raise SystemExit("unexpected number of points")
+          PY
+
       - name: Logs on failure
         if: failure()
         run: docker compose logs
@@ -180,8 +222,11 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Kept in the registry because GitHub's own cache is deleted after 7 days without use. A
+          # build without cache renews the dependency and model layers, and the server would then
+          # download more than 500 MB for any small change.
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository }}:buildcache
+          cache-to: type=registry,ref=ghcr.io/${{ github.repository }}:buildcache,mode=max
 
       # Dokploy API: POST /api/compose.deploy with an x-api-key header
       # (https://docs.dokploy.com/docs/api/reference-compose). A 2xx means Dokploy accepted the

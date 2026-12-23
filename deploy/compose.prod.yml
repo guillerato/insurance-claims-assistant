@@ -2,9 +2,9 @@
 #
 # Dokploy settings this file relies on:
 # - Networks (Advanced → Networks; Isolated Deployments is deprecated in Dokploy v0.31 and OFF):
-#   `api` stays on the shared dokploy-network so Traefik can reach it. `claims-postgres` and
-#   `claims-qdrant` have "Detach dokploy-network" ON, so they are on this project's default
-#   network only, where `api` reaches them. Other projects share dokploy-network (another one
+#   `api` stays on the shared dokploy-network so Traefik can reach it. `claims-postgres`,
+#   `claims-qdrant` and `claims-ingest` have "Detach dokploy-network" ON, so they are on this
+#   project's default network only, where `api` reaches them. Other projects share dokploy-network (another one
 #   has a service named `postgres`), so the dependencies carry the `claims-` prefix: `api` must
 #   never resolve a name to another project's container. Keep the prefix on any new service.
 # - Auto Deploy OFF: CI triggers the deploy after it has published the image (ci.yml, `publish`).
@@ -22,12 +22,33 @@ services:
     env_file:
       - path: .env
         required: false
+    environment:
+      QDRANT_URL: http://claims-qdrant:6333
     depends_on:
       claims-postgres:
         condition: service_healthy
       claims-qdrant:
         condition: service_started
     restart: unless-stopped
+
+  # Indexes the policy wording on every deploy and exits. `api` does not wait for it, so a deploy
+  # takes no longer and a failed ingestion stops nothing: retrieval is optional (ADR-0008). See its
+  # result in the container's logs.
+  claims-ingest:
+    image: ghcr.io/guillerato/insurance-claims-assistant:${API_IMAGE_TAG:-latest}
+    pull_policy: always
+    command: ["python", "-m", "claims_assistant.rag.ingest"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      QDRANT_URL: http://claims-qdrant:6333
+    depends_on:
+      claims-qdrant:
+        condition: service_started
+    healthcheck:
+      disable: true # the image's HEALTHCHECK asks the API
+    restart: "no"
 
   claims-postgres:
     image: postgres:18-alpine

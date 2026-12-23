@@ -23,6 +23,9 @@ tests
 .coverage.*
 htmlcov
 
+# The embedding model: the image build downloads its own copy.
+.models
+
 # Tooling and docs the image never needs.
 .claude
 .github

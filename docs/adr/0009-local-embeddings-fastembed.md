@@ -1,6 +1,6 @@
 # ADR-0009: Local embeddings with FastEmbed and a multilingual model
 
-- **Status**: Accepted
+- **Status**: Superseded by ADR-0016
 - **Date**: 2026-12-19
 - **Amended**: 2026-12-20 (pre-implementation architecture review)
 

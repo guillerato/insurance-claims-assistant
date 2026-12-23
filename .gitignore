@@ -224,3 +224,6 @@ __marimo__/
 
 # Claude Code personal settings
 .claude/settings.local.json
+
+# Embedding model (python -m claims_assistant.rag.download_model)
+.models/

@@ -6,10 +6,15 @@ readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.168.3",
+    "fastembed>=0.10.0",
     "httpx>=0.29.0",
+    "huggingface-hub>=2.8.0",
+    "llama-index-core>=0.14.26",
+    "llama-index-vector-stores-qdrant>=0.11.0",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
     "pyyaml>=6.0.5",
+    "qdrant-client>=1.21.0",
     "uvicorn>=0.58.0",
 ]
 
@@ -46,5 +51,5 @@ warn_required_dynamic_aliases = true
 testpaths = ["tests"]
 addopts = ["--strict-markers", "-ra"]
 markers = [
-    "integration(service): needs a local service container (postgres, qdrant); skipped when it is not reachable",
+    "integration(*needs): needs a local container (postgres, qdrant) or the embedding model (model); skipped when missing, unless INTEGRATION_REQUIRED lists it",
 ]
