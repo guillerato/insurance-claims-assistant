@@ -27,6 +27,7 @@ The same broken windscreen on a basic "third-party" policy is not covered, becau
 **Working:**
 - The rules, for four types of claim (collision, broken glass, theft and hail) and three levels of cover.
 - An invented policy document, plus sample customer policies and claims.
+- A simulated policy system, as a separate service, and the client that will look up policies in it. If that system is down, the client gives up after 10.5 seconds at most, so the claim can go to a person.
 - A safety check: the service does not start if a rule points to a clause that does not exist.
 - The service is online and updates automatically when the main version of the code changes, but it does not accept claims yet.
 
@@ -52,13 +53,21 @@ uv run uvicorn --factory claims_assistant.api.app:create_app --reload
 
 The API is at http://localhost:8000 (`GET /health`, interactive docs at http://localhost:8000/docs).
 
+The simulated policy API is a separate service. Run it in another terminal:
+
+```bash
+uv run uvicorn --factory mock_services.policy_api.app:create_app --port 8001
+```
+
+To see how failures are handled, turn on its [failure mode](mock_services/policy_api/README.md#failure-mode).
+
 ### With Docker
 
 ```bash
 docker compose up --build
 ```
 
-This starts the API (same image as in deployment), Postgres and Qdrant, with data in named volumes. The API reads `.env` if it exists. Postgres (`127.0.0.1:5432`, database `claims`, user and password `postgres`) and Qdrant (`127.0.0.1:6333` and `6334`) listen on localhost only. Override `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` or `POSTGRES_HOST_PORT` in the shell or in `.env`; they configure the containers, not the app. `docker compose down --volumes` also deletes the data.
+This starts the API (same image as in deployment), the simulated policy API (`127.0.0.1:8001`), Postgres and Qdrant, with data in named volumes. The API reads `.env` if it exists. Postgres (`127.0.0.1:5432`, database `claims`, user and password `postgres`) and Qdrant (`127.0.0.1:6333` and `6334`) listen on localhost only. Override `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` or `POSTGRES_HOST_PORT` in the shell or in `.env`; they configure the containers, not the app. `docker compose down --volumes` also deletes the data.
 
 ## Checks
 
