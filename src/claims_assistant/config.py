@@ -4,10 +4,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, HttpUrl
+from pydantic import BeforeValidator, Field, HttpUrl, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
+
+
+def _blank_to_none(value: object) -> object:
+    return None if isinstance(value, str) and not value.strip() else value
 
 
 class Settings(BaseSettings):
@@ -29,6 +33,12 @@ class Settings(BaseSettings):
     qdrant_url: HttpUrl = HttpUrl("http://localhost:6333")
     # Folder written by `python -m claims_assistant.rag.download_model`.
     embedding_model_path: Path = Path(".models/jina-embeddings-v2-base-es")
+
+    # Without a key the app starts, but no description can be read: every claim goes to review.
+    anthropic_api_key: Annotated[SecretStr | None, BeforeValidator(_blank_to_none)] = None
+    classifier_model: Annotated[str, Field(min_length=1)] = "claude-haiku-5-5"
+    # Limit for reading one description, with every retry and wait. Each attempt gets half of it.
+    classifier_timeout_seconds: Annotated[float, Field(gt=0, allow_inf_nan=False)] = 30.0
 
 
 @lru_cache

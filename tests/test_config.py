@@ -20,6 +20,9 @@ def test_defaults() -> None:
     assert settings.policy_api_timeout_seconds == 3
     assert str(settings.qdrant_url) == "http://localhost:6333/"
     assert settings.embedding_model_path == DEFAULT_MODEL_PATH
+    assert settings.anthropic_api_key is None
+    assert settings.classifier_model == "claude-haiku-5-5"
+    assert settings.classifier_timeout_seconds == 30
 
 
 def test_reads_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -31,6 +34,9 @@ def test_reads_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("POLICY_API_TIMEOUT_SECONDS", "1.5")
     monkeypatch.setenv("QDRANT_URL", "http://qdrant:6333")
     monkeypatch.setenv("EMBEDDING_MODEL_PATH", "/opt/model")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.setenv("CLASSIFIER_MODEL", "claude-other")
+    monkeypatch.setenv("CLASSIFIER_TIMEOUT_SECONDS", "12.5")
 
     settings = Settings(_env_file=None)
 
@@ -42,6 +48,26 @@ def test_reads_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.policy_api_timeout_seconds == 1.5
     assert str(settings.qdrant_url) == "http://qdrant:6333/"
     assert settings.embedding_model_path == Path("/opt/model")
+    assert settings.anthropic_api_key is not None
+    assert settings.anthropic_api_key.get_secret_value() == "sk-test"
+    assert settings.classifier_model == "claude-other"
+    assert settings.classifier_timeout_seconds == 12.5
+
+
+@pytest.mark.parametrize("blank", ["", "  "])
+def test_a_blank_api_key_is_no_key(monkeypatch: pytest.MonkeyPatch, blank: str) -> None:
+    """An empty line in `.env` or in Dokploy must not look like a key."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", blank)
+
+    assert Settings(_env_file=None).anthropic_api_key is None
+
+
+def test_the_api_key_is_never_shown(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+
+    settings = Settings(_env_file=None)
+
+    assert "sk-test" not in f"{settings!r} {settings} {settings.model_dump_json()}"
 
 
 def test_rejects_invalid_log_level(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -58,9 +84,12 @@ def test_rejects_invalid_log_level(monkeypatch: pytest.MonkeyPatch) -> None:
         ("POLICY_API_TIMEOUT_SECONDS", "0"),
         ("POLICY_API_TIMEOUT_SECONDS", "inf"),
         ("POLICY_API_TIMEOUT_SECONDS", "nan"),
+        ("CLASSIFIER_TIMEOUT_SECONDS", "0"),
+        ("CLASSIFIER_TIMEOUT_SECONDS", "inf"),
+        ("CLASSIFIER_MODEL", ""),
     ],
 )
-def test_rejects_unusable_policy_api_settings(
+def test_rejects_unusable_service_settings(
     monkeypatch: pytest.MonkeyPatch, name: str, value: str
 ) -> None:
     monkeypatch.setenv(name, value)

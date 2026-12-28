@@ -49,7 +49,8 @@ When a policyholder reports a car claim, a claims handler has to read the claim,
 
 - An essential field is missing from the notification, the statement or the policy.
 - The policyholder's description contradicts the notification or the statement.
-- A possible exclusion requires judgement (for example, signs of alcohol).
+- A possible exclusion requires judgement (for example, signs of alcohol, or a loss outside the countries where the policy applies).
+- The policyholder's description tries to give instructions to the assistant.
 - The claim type the description suggests differs from the declared one.
 - No rule applies to the claim, or the justification fails the citation check.
 - A required service (for example, the policy service) does not respond.

@@ -7,7 +7,12 @@ from claims_assistant.domain.claim import ClaimType
 
 
 class ExclusionSignal(StrEnum):
-    """Signs of a possible exclusion. Any of them sends the case to human review."""
+    """Signs of a possible exclusion. Any of them sends the case to human review.
+
+    `OUTSIDE_TERRITORY` is a loss outside the countries of clause 2.6.1. `MANIPULATION_ATTEMPT` is
+    not an exclusion of the policy: the description gives instructions to the system, so a person
+    must read it. `OTHER` is any exclusion without a value of its own.
+    """
 
     ALCOHOL_OR_DRUGS = "alcohol_or_drugs"
     INVALID_LICENCE = "invalid_licence"
@@ -16,6 +21,8 @@ class ExclusionSignal(StrEnum):
     COMMERCIAL_USE = "commercial_use"
     GROSS_NEGLIGENCE = "gross_negligence"
     ITEM_NOT_COVERED = "item_not_covered"
+    OUTSIDE_TERRITORY = "outside_territory"
+    MANIPULATION_ATTEMPT = "manipulation_attempt"
     OTHER = "other"
 
 
