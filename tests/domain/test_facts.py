@@ -43,6 +43,14 @@ def test_signals_and_contradictions_are_parsed() -> None:
     assert facts.contradictions == ("La descripción sitúa el accidente en otro día.",)
 
 
+@pytest.mark.parametrize("signal", ["manipulation_attempt", "outside_territory", "other"])
+def test_each_reason_for_review_has_its_own_signal(signal: str) -> None:
+    """The claims handler must see which one it was, not just `other` (#9)."""
+    facts = ClaimFacts.model_validate(facts_data(exclusion_signals=[signal]))
+
+    assert [str(found) for found in facts.exclusion_signals] == [signal]
+
+
 def test_classified_type_can_be_none() -> None:
     facts = ClaimFacts.model_validate(facts_data(classified_claim_type=None))
 

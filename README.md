@@ -6,7 +6,7 @@ This project is building an assistant for claims handlers, the people at a car i
 
 **All data is fictitious.** The insurer, policies, customers and claims are invented. The project is still being built, and [What works today](#what-works-today) shows how far it has got.
 
-**Tech stack:** Python, FastAPI, Pydantic, RAG (with LlamaIndex and Qdrant), Docker and GitHub Actions today. Planned: LangGraph, Postgres, Anthropic's Claude models and Azure deployment.
+**Tech stack:** Python, FastAPI, Pydantic, RAG (with LlamaIndex and Qdrant), Anthropic's Claude models, Docker and GitHub Actions today. Planned: LangGraph, Postgres and Azure deployment.
 
 ## An example
 
@@ -18,9 +18,9 @@ The same broken windscreen on a basic "third-party" policy is not covered, becau
 
 ## How it decides
 
-1. **The AI reads and explains.** A language model (LLM) will read the customer's description, look for warning signs, and write the explanation for the claims handler. This step is planned.
+1. **The AI reads and explains.** A language model (LLM) will read the customer's description, look for warning signs, and write the explanation for the claims handler. The first part is built but not connected yet; writing the explanation is planned.
 2. **The rules decide.** Fixed, written rules compare the type of claim, the date and the policy, and each rule names its clause. The AI can never approve or reject a claim. This step works today.
-3. **A person reviews the doubtful cases.** If the description contradicts the claim, or suggests something like alcohol, the rules give no answer and mark the case for a person. That check works today, but the AI that will spot those signs and the screen where a person will decide are planned.
+3. **A person reviews the doubtful cases.** If the description contradicts the claim, or suggests something like alcohol, the rules give no answer and mark the case for a person. That check works today. The AI that spots those signs is not connected to it yet, and the screen where a person will decide is planned.
 
 ## What works today
 
@@ -28,12 +28,13 @@ The same broken windscreen on a basic "third-party" policy is not covered, becau
 - The rules, for four types of claim (collision, broken glass, theft and hail) and three levels of cover.
 - An invented policy document, plus sample customer policies and claims.
 - A simulated policy system, as a separate service, and the client that will look up policies in it. If that system is down, the client gives up after 10.5 seconds at most, so the claim can go to a person.
-- A search that finds the policy clauses related to a claim. In 13 of 13 test cases, the right clause is among the first 5 results. With the first model, searching with the customer's own words, it was 2 of 13. The 13 searches were short phrases written by hand, and the search is not connected to the claim flow yet.
+- A search that finds the policy clauses related to a claim. With the short search phrases that the AI writes, the right clause is among the first 5 results in 12 of 13 test cases. With the customer's own words it is 9 of 13. The search is not connected to the claim flow yet.
+- The AI step that reads the description: it looks for warning signs and for contradictions with the rest of the claim, and writes a short search phrase. If it fails, it gives up after 30 seconds at most, so the claim can go to a person. It has been tried with the real model on a few test claims, for about 0.0004 US dollars each. In the last run, 29 of the 30 answers on the warning-sign cases were as expected, and the claim in the other one still goes to a person. These are too few cases to say how accurate it is ([results](evals/README.md#results)). It is not connected to the claim flow yet.
 - A safety check: the service does not start if a rule points to a clause that does not exist.
 - The service is online and updates automatically when the main version of the code changes, but it does not accept claims yet.
 
 **Planned:**
-- First: the AI steps, sending in a claim and getting an answer, accuracy and cost measurements, and a demo with ready-made examples.
+- First: connecting the AI step, the written explanation, sending in a claim and getting an answer, accuracy and cost measurements, and a demo with ready-made examples.
 - Later: a web page for claims handlers, and approving doubtful cases from a phone.
 
 The full plan is in the [product vision](docs/vision.md), and the reasons behind each technical choice are in the [decision records](docs/adr/).
@@ -71,6 +72,8 @@ uv run python -m claims_assistant.rag.ingest
 ```
 
 The last command prints `118 clauses indexed, 0 deleted`. Run it again whenever the policy text changes.
+
+The AI step needs an [Anthropic API key](https://platform.claude.com/docs/en/manage-claude/api-keys) in `.env`, as `ANTHROPIC_API_KEY`. The service and the tests work without it. Trying it with the real model costs money: see [evals](evals/README.md).
 
 ### With Docker
 

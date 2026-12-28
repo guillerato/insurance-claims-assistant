@@ -13,6 +13,8 @@
 # - The GHCR package is public: Dokploy pulls the image without registry credentials.
 # - Environment tab: Dokploy writes it to `.env` next to this file. POSTGRES_PASSWORD is required;
 #   API_IMAGE_TAG (default `latest`) pins an image such as `sha-1a2b3c4` for a rollback.
+#   Do not set ANTHROPIC_API_KEY until POST /claims requires the access code (#11): anyone could
+#   spend it. Without it the API starts but cannot read descriptions.
 
 services:
   api:
