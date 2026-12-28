@@ -1,9 +1,26 @@
+from decimal import Decimal
+
 import pytest
 from pydantic import ValidationError
 
-from claims_assistant.domain import DecidedBy, ReviewReason, TriageResult, Verdict
+from claims_assistant.domain import (
+    ClaimFacts,
+    ClaimType,
+    DecidedBy,
+    ExclusionSignal,
+    ReviewReason,
+    TriageResult,
+    Verdict,
+)
 
 CLAUSE = {"clause_id": "9.8.7", "title": "Cláusula de prueba", "text": "Texto de prueba."}
+
+
+FACTS = ClaimFacts(
+    classified_claim_type=ClaimType.THEFT,
+    exclusion_signals=(ExclusionSignal.RACING, ExclusionSignal.OTHER),
+    contradictions=("La fecha no coincide.", "El lugar no coincide."),
+)
 
 
 def closed_by_rules(**overrides: object) -> dict[str, object]:
@@ -80,6 +97,12 @@ def test_closed_by_claims_handler_keeps_review_reason() -> None:
         pytest.param(
             closed_by_handler(review_reason=None), "review reason", id="handler-no-reason"
         ),
+        pytest.param(
+            closed_by_rules(verdict="not_covered", deductible_eur="300"),
+            "deductible",
+            id="not-covered-deductible",
+        ),
+        pytest.param(pending_review(deductible_eur="300"), "deductible", id="pending-deductible"),
     ],
 )
 def test_inconsistent_results_are_rejected(data: dict[str, object], message: str) -> None:
@@ -95,3 +118,42 @@ def test_negative_cost_is_rejected() -> None:
         TriageResult.model_validate(closed_by_rules(cost_usd="-0.01"))
 
     assert [e["loc"] for e in error.value.errors()] == [("cost_usd",)]
+
+
+@pytest.mark.parametrize("reason", ["policy_not_found", "unusable_answer"])
+def test_a_case_can_wait_for_review_because_of_a_service_answer(reason: str) -> None:
+    """The service did answer, so the reason is not `service_unavailable` (ADR-0017)."""
+    result = TriageResult.model_validate(pending_review(review_reason=reason))
+
+    assert result.review_reason is ReviewReason(reason)
+
+
+@pytest.mark.parametrize("data", [closed_by_rules(), pending_review()], ids=["closed", "pending"])
+def test_the_facts_keep_every_signal_and_contradiction(data: dict[str, object]) -> None:
+    assert TriageResult.model_validate(data | {"facts": FACTS}).facts == FACTS
+    assert TriageResult.model_validate(data).facts is None
+
+
+def test_a_covered_case_can_carry_a_deductible() -> None:
+    result = TriageResult.model_validate(closed_by_rules(deductible_eur="300.50"))
+
+    assert result.deductible_eur == Decimal("300.50")
+    assert TriageResult.model_validate(closed_by_rules()).deductible_eur is None
+
+
+@pytest.mark.parametrize("amount", ["0", "-1"])
+def test_a_deductible_must_be_an_amount(amount: str) -> None:
+    with pytest.raises(ValidationError) as error:
+        TriageResult.model_validate(closed_by_rules(deductible_eur=amount))
+
+    assert [e["loc"] for e in error.value.errors()] == [("deductible_eur",)]
+
+
+def test_the_cost_can_be_unknown_but_not_forgotten() -> None:
+    assert TriageResult.model_validate(closed_by_rules(cost_usd=None)).cost_usd is None
+
+    without_cost = {key: value for key, value in closed_by_rules().items() if key != "cost_usd"}
+    with pytest.raises(ValidationError) as error:
+        TriageResult.model_validate(without_cost)
+
+    assert [(e["loc"], e["type"]) for e in error.value.errors()] == [(("cost_usd",), "missing")]

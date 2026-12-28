@@ -1,5 +1,6 @@
 """Domain models (Pydantic). No I/O: imports only pydantic, yaml and the standard library."""
 
+from claims_assistant.domain.citations import CitationCheck, check_citations
 from claims_assistant.domain.claim import (
     AccidentStatement,
     Claim,
@@ -20,6 +21,7 @@ from claims_assistant.domain.wording import Clause, ClauseId, parse_policy_wordi
 
 __all__ = [
     "AccidentStatement",
+    "CitationCheck",
     "Claim",
     "ClaimFacts",
     "ClaimNotification",
@@ -36,5 +38,6 @@ __all__ = [
     "TriageResult",
     "Vehicle",
     "Verdict",
+    "check_citations",
     "parse_policy_wording",
 ]

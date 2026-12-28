@@ -7,6 +7,7 @@ from typing import Annotated, Self
 from pydantic import Field, model_validator
 
 from claims_assistant.domain.base import DomainModel, NonBlankStr
+from claims_assistant.domain.facts import ClaimFacts
 from claims_assistant.domain.wording import Clause
 
 
@@ -17,7 +18,11 @@ class Verdict(StrEnum):
 
 
 class ReviewReason(StrEnum):
-    """Why a case goes to human review (ADR-0014)."""
+    """Why a case goes to human review (ADR-0014, ADR-0017).
+
+    `SERVICE_UNAVAILABLE` is a service that failed or did not answer. `UNUSABLE_ANSWER` is one that
+    answered with nothing we can use.
+    """
 
     MISSING_FIELD = "missing_field"
     CONTRADICTION = "contradiction"
@@ -26,6 +31,8 @@ class ReviewReason(StrEnum):
     NO_RULE_APPLIES = "no_rule_applies"
     FAILED_CITATION_CHECK = "failed_citation_check"
     SERVICE_UNAVAILABLE = "service_unavailable"
+    POLICY_NOT_FOUND = "policy_not_found"
+    UNUSABLE_ANSWER = "unusable_answer"
 
 
 class ClaimStatus(StrEnum):
@@ -44,6 +51,10 @@ class TriageResult(DomainModel):
     A pending case has verdict `human_review`, a review reason and no `decided_by`. A case closed
     by the rules has a cited clause and a justification, and no review reason. A case closed by
     the claims handler keeps the reason it was reviewed for.
+
+    `facts` has every signal and contradiction the classifier found, or `None` if it did not
+    answer. `cost_usd` is `None` when the cost is not known, and it has no default so that nobody
+    forgets it.
     """
 
     status: ClaimStatus
@@ -52,7 +63,9 @@ class TriageResult(DomainModel):
     cited_clauses: tuple[Clause, ...] = ()
     justification: NonBlankStr | None = None
     review_reason: ReviewReason | None = None
-    cost_usd: Annotated[Decimal, Field(ge=0)]
+    facts: ClaimFacts | None = None
+    deductible_eur: Annotated[Decimal, Field(gt=0)] | None = None
+    cost_usd: Annotated[Decimal, Field(ge=0)] | None
 
     @model_validator(mode="after")
     def _check_consistency(self) -> Self:
@@ -60,6 +73,8 @@ class TriageResult(DomainModel):
             self._check_pending()
         else:
             self._check_closed()
+        if self.deductible_eur is not None and self.verdict is not Verdict.COVERED:
+            raise ValueError("only a covered case can carry a deductible")
         return self
 
     def _check_pending(self) -> None:

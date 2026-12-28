@@ -41,6 +41,16 @@ def test_haiku_has_a_higher_price_for_prompts_over_100_000_tokens(
     assert cost_usd(HAIKU, input_tokens, output_tokens) == Decimal(cost)
 
 
+@pytest.mark.parametrize(
+    ("input_tokens", "output_tokens", "cost"),
+    [(1_000, 200, "0.004"), (100_001, 0, "0.200002"), (1_000_000, 1_000_000, "12")],
+)
+def test_sonnet_has_one_price_for_any_length(
+    input_tokens: int, output_tokens: int, cost: str
+) -> None:
+    assert cost_usd("claude-sonnet-5-6", input_tokens, output_tokens) == Decimal(cost)
+
+
 @pytest.mark.parametrize("model", ["claude-haiku-9", "claude-haiku-5-5-20261007", ""])
 def test_an_unknown_model_has_no_cost(model: str) -> None:
     assert cost_usd(model, 1_000, 200) is None

@@ -33,13 +33,16 @@ class ModelPrices:
     long_prompt_over: int = 0
 
 
-# https://platform.claude.com/docs/en/about-claude/pricing, read on 2026-12-23. The keys are the
+# https://platform.claude.com/docs/en/about-claude/pricing, read on 2026-12-28. The keys are the
 # model names that the API answers with.
 PRICES: Mapping[str, ModelPrices] = {
     "claude-haiku-5-5": ModelPrices(
         standard=TokenPrices(input=Decimal("0.10"), output=Decimal("0.50")),
         long_prompt=TokenPrices(input=Decimal("0.50"), output=Decimal("2.50")),
         long_prompt_over=100_000,
+    ),
+    "claude-sonnet-5-6": ModelPrices(
+        standard=TokenPrices(input=Decimal("2"), output=Decimal("10")),
     ),
 }
 

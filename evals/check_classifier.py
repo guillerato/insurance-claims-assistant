@@ -16,26 +16,20 @@ What each case expects was written before its first run. Do not adjust it to a r
 
 import asyncio
 import json
-import os
 import sys
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
 from anthropic import AsyncAnthropic
+from anthropic.types.message_create_params import MessageCreateParamsNonStreaming
 from llama_index.core.schema import MetadataMode
 
-from claims_assistant.adapters.anthropic_classifier import (
-    ANSWERS,
-    MAX_TOKENS,
-    AnthropicClassifier,
-)
+from claims_assistant.adapters.anthropic_classifier import AnthropicClassifier
 from claims_assistant.adapters.classifier import Classification, Classifier, ClassifierError
-from claims_assistant.adapters.llm_usage import LlmUsage, cost_usd
 from claims_assistant.config import Settings
 from claims_assistant.domain import (
     AccidentStatement,
@@ -46,6 +40,7 @@ from claims_assistant.domain import (
 from claims_assistant.rag.embedding import FastEmbedEmbedding
 from claims_assistant.rag.index import build_nodes
 from evals.compare_embeddings import CASES_PATH, rank
+from evals.paid_run import Totals, main
 
 SIGNAL_CASES_PATH = Path(__file__).with_name("classifier_cases.json")
 CONTROLS = ("collision-comprehensive-deductible", "collision-extended-third-party")
@@ -102,35 +97,6 @@ def describe(result: Classification) -> str:
     return f"{result.facts.classified_claim_type} | {signals} | {contradictions}"
 
 
-@dataclass
-class Totals:
-    """What the run used."""
-
-    seconds: list[float] = field(default_factory=list)
-    usages: list[LlmUsage] = field(default_factory=list)
-    without_usage: int = 0
-
-    def add(self, seconds: float, usage: LlmUsage | None) -> None:
-        self.seconds.append(seconds)
-        if usage is None:
-            self.without_usage += 1
-        else:
-            self.usages.append(usage)
-
-    def report(self) -> str:
-        known = [usage.cost_usd for usage in self.usages if usage.cost_usd is not None]
-        unknown = len(self.seconds) - len(known)
-        tokens = (
-            f"{sum(usage.input_tokens for usage in self.usages)} input and "
-            f"{sum(usage.output_tokens for usage in self.usages)} output tokens"
-        )
-        return (
-            f"{len(self.seconds)} calls, {tokens}, {sum(known, Decimal(0)):.4f} USD"
-            f"{f' plus {unknown} calls of unknown cost' if unknown else ''}; "
-            f"slowest {max(self.seconds):.1f} s, mean {np.mean(self.seconds):.1f} s"
-        )
-
-
 def retrieval_calls(cases: Sequence[dict[str, str]]) -> list[Call]:
     return [
         Call(
@@ -169,22 +135,6 @@ def signal_cases() -> list[SignalCase]:
         call = Call(claim.notification, claim.description, claim.statement)
         cases.append(SignalCase(name, call, frozenset(), contradiction=False, is_control=True))
     return cases
-
-
-def highest_cost(classifier: AnthropicClassifier, calls: Sequence[Call]) -> Decimal | None:
-    """Every answer repeated and of the longest length, and one input token per byte sent.
-
-    A token is at least one byte, so the real input is well below. `None` if there is no price.
-    """
-    total = Decimal(0)
-    for call in calls:
-        request = classifier.request(call.notification, call.description, call.statement)
-        size = len(json.dumps(request, ensure_ascii=False).encode())
-        cost = cost_usd(request["model"], size, MAX_TOKENS)
-        if cost is None:
-            return None
-        total += ANSWERS * cost
-    return total
 
 
 async def classify_all(
@@ -327,33 +277,14 @@ async def run(settings: Settings, api_key: str) -> None:
         print("\n" + (await check_signals(classifier, signal_cases())).report())
 
 
-def main() -> int:
-    arguments = sys.argv[1:]
-    if arguments not in ([], ["--yes"]):
-        print("usage: python -m evals.check_classifier [--yes]", file=sys.stderr)
-        return 2
-    if os.environ.get("CI"):
-        print("this check calls a paid API and never runs in CI", file=sys.stderr)
-        return 2
-
-    settings = Settings()
+def requests_for(settings: Settings) -> list[MessageCreateParamsNonStreaming]:
+    classifier = AnthropicClassifier(None, model=settings.classifier_model)
     calls = retrieval_calls(json.loads(CASES_PATH.read_text(encoding="utf-8")))
     calls += [case.call for case in signal_cases() for _ in range(REPEATS)]
-    cost = highest_cost(AnthropicClassifier(None, model=settings.classifier_model), calls)
-    print(
-        f"{len(calls)} calls to {settings.classifier_model}, at most "
-        f"{'an unknown cost: the model has no price' if cost is None else f'{cost:.2f} USD'}. "
-        "Attempts that time out could add to it."
-    )
-    if not arguments:
-        print("Nothing was called. Add --yes to run it.")
-        return 0
-    if settings.anthropic_api_key is None:
-        print("ANTHROPIC_API_KEY is not set", file=sys.stderr)
-        return 2
-    asyncio.run(run(settings, settings.anthropic_api_key.get_secret_value()))
-    return 0
+    return [
+        classifier.request(call.notification, call.description, call.statement) for call in calls
+    ]
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main("check_classifier", requests_for, run))
