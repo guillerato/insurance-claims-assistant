@@ -38,7 +38,7 @@ When a policyholder reports a car claim, a claims handler has to read the claim,
   - Glass breakage.
   - Vehicle theft.
   - Hail damage.
-- **Output per claim**: status, verdict, who decided, cited clauses, justification, review reason (if any) and cost.
+- **Output per claim**: status, verdict, who decided, cited clauses, justification, review reason (if any), the signals found in the description, the deductible (if one applies) and cost.
 
 ## Phases
 
@@ -54,6 +54,8 @@ When a policyholder reports a car claim, a claims handler has to read the claim,
 - The claim type the description suggests differs from the declared one.
 - No rule applies to the claim, or the justification fails the citation check.
 - A required service (for example, the policy service) does not respond.
+- The policy service does not know the policy. The claim is never "not covered" for this reason.
+- A required service answers, but with nothing we can use: for example, the AI model refuses to answer.
 
 ## Out of scope (possible extensions)
 

@@ -34,11 +34,14 @@ class Settings(BaseSettings):
     # Folder written by `python -m claims_assistant.rag.download_model`.
     embedding_model_path: Path = Path(".models/jina-embeddings-v2-base-es")
 
-    # Without a key the app starts, but no description can be read: every claim goes to review.
+    # Without a key the app starts, but no LLM answers: every claim goes to review.
     anthropic_api_key: Annotated[SecretStr | None, BeforeValidator(_blank_to_none)] = None
     classifier_model: Annotated[str, Field(min_length=1)] = "claude-haiku-5-5"
     # Limit for reading one description, with every retry and wait. Each attempt gets half of it.
     classifier_timeout_seconds: Annotated[float, Field(gt=0, allow_inf_nan=False)] = 30.0
+    justification_model: Annotated[str, Field(min_length=1)] = "claude-sonnet-5-6"
+    # Limit for writing one justification, with every retry and wait. Each attempt gets half of it.
+    justification_timeout_seconds: Annotated[float, Field(gt=0, allow_inf_nan=False)] = 30.0
 
 
 @lru_cache

@@ -23,6 +23,8 @@ def test_defaults() -> None:
     assert settings.anthropic_api_key is None
     assert settings.classifier_model == "claude-haiku-5-5"
     assert settings.classifier_timeout_seconds == 30
+    assert settings.justification_model == "claude-sonnet-5-6"
+    assert settings.justification_timeout_seconds == 30
 
 
 def test_reads_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -37,6 +39,8 @@ def test_reads_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
     monkeypatch.setenv("CLASSIFIER_MODEL", "claude-other")
     monkeypatch.setenv("CLASSIFIER_TIMEOUT_SECONDS", "12.5")
+    monkeypatch.setenv("JUSTIFICATION_MODEL", "claude-another")
+    monkeypatch.setenv("JUSTIFICATION_TIMEOUT_SECONDS", "20.5")
 
     settings = Settings(_env_file=None)
 
@@ -52,6 +56,8 @@ def test_reads_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.anthropic_api_key.get_secret_value() == "sk-test"
     assert settings.classifier_model == "claude-other"
     assert settings.classifier_timeout_seconds == 12.5
+    assert settings.justification_model == "claude-another"
+    assert settings.justification_timeout_seconds == 20.5
 
 
 @pytest.mark.parametrize("blank", ["", "  "])
@@ -87,6 +93,9 @@ def test_rejects_invalid_log_level(monkeypatch: pytest.MonkeyPatch) -> None:
         ("CLASSIFIER_TIMEOUT_SECONDS", "0"),
         ("CLASSIFIER_TIMEOUT_SECONDS", "inf"),
         ("CLASSIFIER_MODEL", ""),
+        ("JUSTIFICATION_TIMEOUT_SECONDS", "0"),
+        ("JUSTIFICATION_TIMEOUT_SECONDS", "inf"),
+        ("JUSTIFICATION_MODEL", ""),
     ],
 )
 def test_rejects_unusable_service_settings(
