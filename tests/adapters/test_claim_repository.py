@@ -173,6 +173,21 @@ async def test_a_number_that_json_does_not_have_is_rejected(
     assert await repository.get(saved.claim_id) is None
 
 
+async def test_a_justification_with_a_nul_character_is_rejected(
+    repository: ClaimRepository,
+) -> None:
+    """A Postgres `text` column cannot hold it. `Justification` rejects it, `TriageResult` not."""
+    saved = await case(
+        Bench(classifier=classifier(NO_SIGNALS), writer=WRITER), raw_claim(COLLISION)
+    )
+    result = saved.result.model_copy(update={"justification": "Cubierto seg\x00n la 3.1.1."})
+
+    with pytest.raises(ClaimRepositoryError):
+        await repository.save(saved.model_copy(update={"result": result}))
+
+    assert await repository.get(saved.claim_id) is None
+
+
 async def test_check_passes_when_the_storage_works(repository: ClaimRepository) -> None:
     await repository.check()
 

@@ -103,7 +103,10 @@ services:
       # Postgres 18 images keep their data under /var/lib/postgresql/<major>/docker.
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      # Over TCP on purpose: on an empty volume the image first runs a temporary server that listens
+      # on the Unix socket only. Asking the socket would say "healthy" too early, and `migrate`
+      # would find the connection refused.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 10s
       timeout: 5s
       start_period: 20s

@@ -25,7 +25,7 @@ from claims_assistant.adapters.writer import (
     WriterUnavailable,
 )
 from claims_assistant.domain import Clause, ClauseId
-from claims_assistant.domain.base import NonBlankStr
+from claims_assistant.domain.base import NonBlankStrWithoutNul
 
 # Thinking counts too. A text of 120 words is some 300 tokens; the rest is room for thinking, and a
 # cap on the cost.
@@ -76,7 +76,7 @@ One paragraph in Spanish from Spain, in plain text with no Markdown, of 120 word
 class _Answer(LlmAnswer):
     """The JSON asked of the model."""
 
-    justification: NonBlankStr
+    justification: NonBlankStrWithoutNul
 
 
 _SCHEMA = schema_of(_Answer)

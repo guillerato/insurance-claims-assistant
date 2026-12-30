@@ -31,8 +31,10 @@ jobs:
           POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
+        # Over TCP on purpose: the image first runs a temporary server that listens on the Unix socket
+        # only. Asking the socket would say "healthy" before the tests can connect.
         options: >-
-          --health-cmd "pg_isready -U postgres"
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
           --health-interval 2s
           --health-timeout 5s
           --health-retries 15

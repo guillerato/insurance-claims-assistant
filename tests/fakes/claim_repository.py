@@ -24,6 +24,8 @@ class InMemoryClaimRepository:
             json.dumps(case.claim, allow_nan=False)
         except ValueError as error:
             raise ClaimRepositoryError("could not save a claim: it is not JSON") from error
+        if "\x00" in (case.result.justification or ""):
+            raise ClaimRepositoryError("could not save a claim: NUL in the justification")
         self.cases[case.claim_id] = case
 
     async def get(self, claim_id: UUID) -> StoredClaim | None:
