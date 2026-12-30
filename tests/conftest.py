@@ -26,6 +26,14 @@ INTEGRATION_SERVICES: dict[str, tuple[str, str]] = {
 
 MODEL = "model"
 
+# LangGraph brings LangSmith, which sends every run to an outside service if one of these is "true".
+_TRACING_VARIABLES = (
+    "LANGSMITH_TRACING",
+    "LANGSMITH_TRACING_V2",
+    "LANGCHAIN_TRACING",
+    "LANGCHAIN_TRACING_V2",
+)
+
 _PROBE_TIMEOUT_SECONDS = 0.5
 _reachable: dict[str, bool] = {}
 
@@ -102,6 +110,13 @@ def _isolated_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
     """Hide the developer's settings variables so every test starts from the defaults."""
     for name in Settings.model_fields:
         monkeypatch.delenv(name.upper(), raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _no_tracing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the graph's runs on this machine, whatever the developer's environment says."""
+    for name in _TRACING_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture

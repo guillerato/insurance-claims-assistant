@@ -6,7 +6,7 @@ This project is building an assistant for claims handlers, the people at a car i
 
 **All data is fictitious.** The insurer, policies, customers and claims are invented. The project is still being built, and [What works today](#what-works-today) shows how far it has got.
 
-**Tech stack:** Python, FastAPI, Pydantic, RAG (with LlamaIndex and Qdrant), Anthropic's Claude models, Docker and GitHub Actions today. Planned: LangGraph, Postgres and Azure deployment.
+**Tech stack:** Python, FastAPI, Pydantic, LangGraph, RAG (with LlamaIndex and Qdrant), Anthropic's Claude models, Docker and GitHub Actions today. Planned: Postgres and Azure deployment.
 
 ## An example
 
@@ -18,24 +18,25 @@ The same broken windscreen on a basic "third-party" policy is not covered, becau
 
 ## How it decides
 
-1. **The AI reads and explains.** A language model (LLM) will read the customer's description, look for warning signs, and write the explanation for the claims handler. The first part is built but not connected yet; writing the explanation is planned.
+1. **The AI reads and explains.** A language model (LLM) reads the customer's description, looks for warning signs, and writes the explanation for the claims handler. Both parts are built and connected to the rules.
 2. **The rules decide.** Fixed, written rules compare the type of claim, the date and the policy, and each rule names its clause. The AI can never approve or reject a claim. This step works today.
-3. **A person reviews the doubtful cases.** If the description contradicts the claim, or suggests something like alcohol, the rules give no answer and mark the case for a person. That check works today. The AI that spots those signs is not connected to it yet, and the screen where a person will decide is planned.
+3. **A person reviews the doubtful cases.** If the description contradicts the claim, or suggests something like alcohol, the rules give no answer and the case is marked for a person, with the reason. That works today. The screen where a person will decide is planned.
 
 ## What works today
 
 **Working:**
+- The whole path of a claim, from the data the customer sends to an answer: covered, not covered, or "a person should look at this" with the reason. It also records each step and what the AI cost. If the AI or the policy system fails, the claim goes to a person. **It cannot be used from outside yet**, because the service has no way to receive a claim. The path has been tested with stand-ins for the AI. The two AI steps have been tried with the real model only one by one, not along the whole path.
 - The rules, for four types of claim (collision, broken glass, theft and hail) and three levels of cover.
 - An invented policy document, plus sample customer policies and claims.
 - A simulated policy system, as a separate service, and the client that will look up policies in it. If that system is down, the client gives up after 10.5 seconds at most, so the claim can go to a person.
-- A search that finds the policy clauses related to a claim. With the short search phrases that the AI writes, the right clause is among the first 5 results in 12 of 13 test cases. With the customer's own words it is 9 of 13. The search is not connected to the claim flow yet.
-- The AI step that reads the description: it looks for warning signs and for contradictions with the rest of the claim, and writes a short search phrase. If it fails, it gives up after 30 seconds at most, so the claim can go to a person. It has been tried with the real model on a few test claims, for about 0.0004 US dollars each. In the last run, 29 of the 30 answers on the warning-sign cases were as expected, and the claim in the other one still goes to a person. These are too few cases to say how accurate it is ([results](evals/README.md#results)). It is not connected to the claim flow yet.
-- The AI step that writes the explanation for the claims handler, and an automatic check that it names the policy clause behind the decision and no clause it was not given. This step never sees the customer's own words, so instructions hidden there cannot reach it. It has been tried once with the real model, on seven test claims, for about 0.006 US dollars each. All seven texts passed the automatic check, and a person read them and found them correct. These are too few cases to measure quality ([results](evals/README.md#writer-with-the-real-model)). It is not connected to the claim flow yet.
+- A search that finds the policy clauses related to a claim. With the short search phrases that the AI writes, the right clause is among the first 5 results in 12 of 13 test cases. With the customer's own words it is 9 of 13. If the search fails, the claim still gets its answer, and the explanation relies on the rule's clause alone.
+- The AI step that reads the description: it looks for warning signs and for contradictions with the rest of the claim, and writes a short search phrase. If it fails, it gives up after 30 seconds at most, so the claim can go to a person. It has been tried with the real model on a few test claims, for about 0.0004 US dollars each. In the last run, 29 of the 30 answers on the warning-sign cases were as expected, and the claim in the other one still goes to a person. These are too few cases to say how accurate it is ([results](evals/README.md#results)).
+- The AI step that writes the explanation for the claims handler, and an automatic check that it names the policy clause behind the decision and no clause it was not given. This step never sees the customer's own words, so instructions hidden there cannot reach it. It has been tried once with the real model, on seven test claims, for about 0.006 US dollars each. All seven texts passed the automatic check, and a person read them and found them correct. These are too few cases to measure quality ([results](evals/README.md#writer-with-the-real-model)).
 - A safety check: the service does not start if a rule points to a clause that does not exist.
 - The service is online and updates automatically when the main version of the code changes, but it does not accept claims yet.
 
 **Planned:**
-- First: connecting the AI steps, sending in a claim and getting an answer, accuracy and cost measurements, and a demo with ready-made examples.
+- First: sending a claim to the service and getting an answer, accuracy and cost measurements, and a demo with ready-made examples.
 - Later: a web page for claims handlers, and approving doubtful cases from a phone.
 
 The full plan is in the [product vision](docs/vision.md), and the reasons behind each technical choice are in the [decision records](docs/adr/).
