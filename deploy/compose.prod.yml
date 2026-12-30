@@ -3,7 +3,7 @@
 # Dokploy settings this file relies on:
 # - Networks (Advanced → Networks; Isolated Deployments is deprecated in Dokploy v0.31 and OFF):
 #   `api` stays on the shared dokploy-network so Traefik can reach it. `claims-postgres`,
-#   `claims-qdrant` and `claims-ingest` have "Detach dokploy-network" ON, so they are on this
+#   `claims-qdrant`, `claims-ingest` and `claims-migrate` have "Detach dokploy-network" ON, so they are on this
 #   project's default network only, where `api` reaches them. Other projects share dokploy-network (another one
 #   has a service named `postgres`), so the dependencies carry the `claims-` prefix: `api` must
 #   never resolve a name to another project's container. Keep the prefix on any new service.
@@ -16,6 +16,11 @@
 #   Do not set ANTHROPIC_API_KEY until POST /claims requires the access code (#11): anyone could
 #   spend it. Without it the API starts but cannot read descriptions.
 
+# The password goes apart, where the Postgres driver looks for it, so it needs no escaping.
+x-database: &database
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}@claims-postgres:5432/${POSTGRES_DB:-claims}
+  PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the Dokploy Environment tab}
+
 services:
   api:
     image: ghcr.io/guillerato/insurance-claims-assistant:${API_IMAGE_TAG:-latest}
@@ -25,8 +30,14 @@ services:
       - path: .env
         required: false
     environment:
+      <<: *database
       QDRANT_URL: http://claims-qdrant:6333
     depends_on:
+      # Not required: the API starts even if the migration fails. Otherwise a rollback would stop
+      # it, because an older image does not know the newest migration.
+      claims-migrate:
+        condition: service_completed_successfully
+        required: false
       claims-postgres:
         condition: service_healthy
       claims-qdrant:
@@ -52,8 +63,26 @@ services:
       disable: true # the image's HEALTHCHECK asks the API
     restart: "no"
 
+  # Creates or updates the tables on every deploy and exits, before `api` starts. See its result in
+  # the container's logs. It runs through `sh` because images from before #11 have no `alembic`: a
+  # command that does not exist would stop the whole deploy, and this way it only fails.
+  claims-migrate:
+    image: ghcr.io/guillerato/insurance-claims-assistant:${API_IMAGE_TAG:-latest}
+    pull_policy: always
+    command: ["sh", "-c", "alembic upgrade head"]
+    environment: *database
+    depends_on:
+      claims-postgres:
+        condition: service_healthy
+    healthcheck:
+      disable: true # the image's HEALTHCHECK asks the API
+    restart: "no"
+
   claims-postgres:
     image: postgres:18-alpine
+    # When Postgres rejects a row, it writes the row to its log as DETAIL, and a claim has personal
+    # data. `terse` leaves out DETAIL, HINT, QUERY and CONTEXT. The error itself is still logged.
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the Dokploy Environment tab}
@@ -62,7 +91,10 @@ services:
       # Postgres 18 images keep their data under /var/lib/postgresql/<major>/docker.
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      # Over TCP on purpose: on an empty volume the image first runs a temporary server that listens
+      # on the Unix socket only. Asking the socket would say "healthy" too early, and `claims-migrate`
+      # would find the connection refused.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 10s
       timeout: 5s
       start_period: 20s

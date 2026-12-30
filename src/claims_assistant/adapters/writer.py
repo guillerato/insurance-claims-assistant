@@ -8,7 +8,7 @@ from typing import Literal, Protocol
 
 from claims_assistant.adapters.llm_usage import LlmUsage
 from claims_assistant.domain import ClaimType, ClauseId, CoverageTier, Verdict
-from claims_assistant.domain.base import DomainModel, IsoDate, NonBlankStr
+from claims_assistant.domain.base import DomainModel, IsoDate, NonBlankStrWithoutNul
 
 
 class JustificationRequest(DomainModel):
@@ -33,7 +33,7 @@ class JustificationRequest(DomainModel):
 class Justification(DomainModel):
     """The text, in Spanish. Its citations are not checked yet: see `check_citations`."""
 
-    text: NonBlankStr
+    text: NonBlankStrWithoutNul
     usage: LlmUsage
 
 

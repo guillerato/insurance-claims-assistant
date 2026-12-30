@@ -33,6 +33,15 @@ def _require_iso_date(value: object) -> object:
     raise ValueError("date must be in YYYY-MM-DD format")
 
 
+def _reject_nul(value: str) -> str:
+    if "\x00" in value:
+        raise ValueError("text must not contain the NUL character")
+    return value
+
+
 NonBlankStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+# For text that an LLM writes and we store: a Postgres `text` column cannot hold NUL. It is a
+# validator and not a `pattern`, which would change the JSON schema sent to the LLM.
+NonBlankStrWithoutNul = Annotated[NonBlankStr, AfterValidator(_reject_nul)]
 LicencePlate = Annotated[str, AfterValidator(_normalise_plate)]
 IsoDate = Annotated[date, BeforeValidator(_require_iso_date)]

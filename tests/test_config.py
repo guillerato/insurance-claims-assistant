@@ -20,6 +20,10 @@ def test_defaults() -> None:
     assert settings.policy_api_timeout_seconds == 3
     assert str(settings.qdrant_url) == "http://localhost:6333/"
     assert settings.embedding_model_path == DEFAULT_MODEL_PATH
+    assert (
+        settings.database_url.get_secret_value()
+        == "postgresql+psycopg://postgres:postgres@localhost:5432/claims"
+    )
     assert settings.anthropic_api_key is None
     assert settings.classifier_model == "claude-haiku-5-5"
     assert settings.classifier_timeout_seconds == 30
@@ -36,6 +40,7 @@ def test_reads_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("POLICY_API_TIMEOUT_SECONDS", "1.5")
     monkeypatch.setenv("QDRANT_URL", "http://qdrant:6333")
     monkeypatch.setenv("EMBEDDING_MODEL_PATH", "/opt/model")
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://app@db:5433/cases")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
     monkeypatch.setenv("CLASSIFIER_MODEL", "claude-other")
     monkeypatch.setenv("CLASSIFIER_TIMEOUT_SECONDS", "12.5")
@@ -52,6 +57,7 @@ def test_reads_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.policy_api_timeout_seconds == 1.5
     assert str(settings.qdrant_url) == "http://qdrant:6333/"
     assert settings.embedding_model_path == Path("/opt/model")
+    assert settings.database_url.get_secret_value() == "postgresql+psycopg://app@db:5433/cases"
     assert settings.anthropic_api_key is not None
     assert settings.anthropic_api_key.get_secret_value() == "sk-test"
     assert settings.classifier_model == "claude-other"
@@ -68,8 +74,15 @@ def test_a_blank_api_key_is_no_key(monkeypatch: pytest.MonkeyPatch, blank: str) 
     assert Settings(_env_file=None).anthropic_api_key is None
 
 
-def test_the_api_key_is_never_shown(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("ANTHROPIC_API_KEY", "sk-test"),
+        ("DATABASE_URL", "postgresql+psycopg://app:sk-test@db/claims"),
+    ],
+)
+def test_a_secret_is_never_shown(monkeypatch: pytest.MonkeyPatch, name: str, value: str) -> None:
+    monkeypatch.setenv(name, value)
 
     settings = Settings(_env_file=None)
 

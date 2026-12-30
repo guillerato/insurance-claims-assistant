@@ -5,6 +5,7 @@ description = "Motor claims triage agent: rules decide the verdict, the LLM extr
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "alembic>=1.20.1",
     "anthropic>=2.25.0",
     "fastapi>=0.168.3",
     "fastembed>=0.10.0",
@@ -14,10 +15,12 @@ dependencies = [
     "langsmith>=0.18.3",
     "llama-index-core>=0.14.26",
     "llama-index-vector-stores-qdrant>=0.11.0",
+    "psycopg[binary]>=3.3.11",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
     "pyyaml>=6.0.5",
     "qdrant-client>=1.21.0",
+    "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn>=0.58.0",
 ]
 

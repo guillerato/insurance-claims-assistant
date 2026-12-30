@@ -25,6 +25,7 @@ from claims_assistant.adapters.writer import (
 from claims_assistant.domain import check_citations, parse_policy_wording
 from tests.adapters.test_anthropic_classifier import FakeApi, failure
 from tests.adapters.test_anthropic_classifier import reply as haiku_reply
+from tests.fakes.classifier import NO_COST
 
 pytestmark = pytest.mark.anyio
 
@@ -200,13 +201,24 @@ async def test_returns_the_text_and_the_usage() -> None:
         answer(""),
         answer(" \n"),
         answer(None),
+        answer(f"{TEXT}\x00"),
         reply("{}"),
         reply(json.dumps({"justification": TEXT, "verdict": "not_covered"})),
         reply(TEXT),
         reply(json.dumps({"justification": TEXT}), stop_reason="max_tokens"),
         reply(None, stop_reason="schema_enforcement_failed"),
     ],
-    ids=["empty", "blank", "null", "missing", "extra-field", "not-json", "cut", "schema-failed"],
+    ids=[
+        "empty",
+        "blank",
+        "null",
+        "nul-character",
+        "missing",
+        "extra-field",
+        "not-json",
+        "cut",
+        "schema-failed",
+    ],
 )
 async def test_an_invalid_answer_is_asked_for_once_more(invalid: httpx2.Response) -> None:
     lasting = WriterApi(invalid)
@@ -219,6 +231,11 @@ async def test_an_invalid_answer_is_asked_for_once_more(invalid: httpx2.Response
     recovered = await WriterApi(invalid, answer()).write()
     assert recovered.text == TEXT
     assert recovered.usage.input_tokens == 2_000
+
+
+def test_no_writer_can_return_a_nul_character() -> None:
+    with pytest.raises(ValidationError, match="NUL"):
+        Justification(text=f"{TEXT}\x00", usage=NO_COST)
 
 
 async def test_a_refusal_is_final_and_has_no_cost() -> None:

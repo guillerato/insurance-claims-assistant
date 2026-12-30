@@ -1,15 +1,21 @@
 # Local stack: the API and its dependencies. Start it with `docker compose up --build`.
 #
 # The API reads its settings from `.env` (optional; see `.env.example`).
-# POSTGRES_USER, POSTGRES_PASSWORD and POSTGRES_DB configure only the Postgres container. They are
-# not app settings: compose takes them from the shell or from `.env`, falling back to the local-dev
-# defaults below. Postgres and Qdrant listen on 127.0.0.1 only. Set POSTGRES_HOST_PORT if another
+# POSTGRES_USER, POSTGRES_PASSWORD and POSTGRES_DB configure the Postgres container and how `api` and
+# `migrate` connect to it. Compose takes them from the shell or from `.env`, falling back to the
+# local-dev defaults below. Postgres and Qdrant listen on 127.0.0.1 only. Set POSTGRES_HOST_PORT if another
 # Postgres already uses 5432 on the host (and point INTEGRATION_POSTGRES_ADDRESS at it for tests).
 #
 # `policy-api` simulates the insurer's policy system. Set POLICY_API_FAILURE_MODE=true in the shell or
 # in `.env` to make its reserved policy IDs fail (see mock_services/policy_api/README.md).
 #
-# `ingest` indexes the policy wording in Qdrant and exits. It is safe to repeat.
+# `ingest` indexes the policy wording in Qdrant and exits. `migrate` creates or updates the tables in
+# Postgres and exits. Both are safe to repeat.
+
+# The password goes apart, where the Postgres driver looks for it, so it needs no escaping.
+x-database: &database
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}@postgres:5432/${POSTGRES_DB:-claims}
+  PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
 
 services:
   api:
@@ -19,6 +25,7 @@ services:
         required: false
     environment:
       # These win over `.env`, whose values are the ones for running without Docker.
+      <<: *database
       POLICY_API_URL: http://policy-api:8000
       QDRANT_URL: http://qdrant:6333
       EMBEDDING_MODEL_PATH: .models/jina-embeddings-v2-base-es
@@ -31,6 +38,9 @@ services:
       ingest:
         condition: service_completed_successfully
         required: false
+      # Required: without its tables the API could not store a claim.
+      migrate:
+        condition: service_completed_successfully
       policy-api:
         condition: service_started
       postgres:
@@ -56,6 +66,18 @@ services:
       disable: true # the image's HEALTHCHECK asks the API
     restart: "no"
 
+  # Same image as `api`.
+  migrate:
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    environment: *database
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      disable: true # the image's HEALTHCHECK asks the API
+    restart: "no"
+
   # Same image as `api`, whose HEALTHCHECK also fits: this service answers /health on port 8000 too.
   policy-api:
     build: .
@@ -68,6 +90,9 @@ services:
 
   postgres:
     image: postgres:18-alpine
+    # When Postgres rejects a row, it writes the row to its log as DETAIL, and a claim has personal
+    # data. `terse` leaves out DETAIL, HINT, QUERY and CONTEXT. The error itself is still logged.
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -78,7 +103,10 @@ services:
       # Postgres 18 images keep their data under /var/lib/postgresql/<major>/docker.
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      # Over TCP on purpose: on an empty volume the image first runs a temporary server that listens
+      # on the Unix socket only. Asking the socket would say "healthy" too early, and `migrate`
+      # would find the connection refused.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 10s
       timeout: 5s
       start_period: 20s
