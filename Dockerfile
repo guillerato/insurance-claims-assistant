@@ -49,6 +49,9 @@ COPY data/policy_wording /app/data/policy_wording
 # The simulated policy API runs from this same image with another command (ADR-0012: one image).
 COPY mock_services /app/mock_services
 COPY data/policies /app/data/policies
+# Run by the `migrate` service before the API starts.
+COPY alembic.ini /app/alembic.ini
+COPY migrations /app/migrations
 # Our own code goes last and outside the virtual environment: it changes on almost every merge.
 COPY src /app/src
 

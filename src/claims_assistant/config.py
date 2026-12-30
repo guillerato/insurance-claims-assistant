@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     # Folder written by `python -m claims_assistant.rag.download_model`.
     embedding_model_path: Path = Path(".models/jina-embeddings-v2-base-es")
 
+    # Secret because it can carry the password. In Docker the password goes apart, in PGPASSWORD.
+    database_url: SecretStr = SecretStr(
+        "postgresql+psycopg://postgres:postgres@localhost:5432/claims"
+    )
+
     # Without a key the app starts, but no LLM answers: every claim goes to review.
     anthropic_api_key: Annotated[SecretStr | None, BeforeValidator(_blank_to_none)] = None
     classifier_model: Annotated[str, Field(min_length=1)] = "claude-haiku-5-5"
